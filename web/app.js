@@ -84,3 +84,12 @@ function conectar() {
 function enviar(datos) {
   if (canal?.readyState === WebSocket.OPEN) canal.send(JSON.stringify(datos));
 }
+
+// Guardián: si la conexión o el sensor se cuelgan sin avisar, los revive.
+setInterval(() => {
+  if (!iniciado || document.hidden) return;
+  movimiento.revisar();
+  if (canal?.readyState === WebSocket.CLOSED) return; // ya hay un reintento en marcha
+  if (performance.now() - ultimaSenal > 3500) conectar();
+  else enviar({ t: 'e' });
+}, 1000);
