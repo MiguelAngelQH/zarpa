@@ -394,3 +394,43 @@ def renovar_clave():
     clave = secrets.token_urlsafe(18)
     (DATOS / "clave.txt").write_text(clave, "ascii")
     return clave
+
+
+def cargar_certificado(ip):
+    cert_pem, llave_pem = DATOS / "cert.pem", DATOS / "llave.pem"
+    ahora = datetime.datetime.now(datetime.timezone.utc)
+    if cert_pem.exists() and llave_pem.exists():
+        try:
+            cert = x509.load_pem_x509_certificate(cert_pem.read_bytes())
+            nombres = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+            ips = nombres.get_values_for_type(x509.IPAddress)
+            vence = cert.not_valid_after_utc
+            if ipaddress.ip_address(ip) in ips and vence > ahora + datetime.timedelta(days=7):
+                return cert_pem, llave_pem
+        except (ValueError, x509.ExtensionNotFound):
+            pass
+
+    llave = ec.generate_private_key(ec.SECP256R1())
+    nombre = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Control de laptop")])
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(nombre)
+        .issuer_name(nombre)
+        .public_key(llave.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(ahora - datetime.timedelta(days=1))
+        .not_valid_after(ahora + datetime.timedelta(days=800))
+        .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address(ip))]), False)
+        .add_extension(x509.BasicConstraints(ca=False, path_length=None), True)
+        .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), False)
+        .sign(llave, hashes.SHA256())
+    )
+    cert_pem.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    llave_pem.write_bytes(
+        llave.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
+    )
+    return cert_pem, llave_pem
