@@ -87,3 +87,26 @@ user32.SendInput.restype = wintypes.UINT
 
 MOVER, RUEDA = 0x0001, 0x0800
 BOTONES = {"l": (0x0002, 0x0004), "r": (0x0008, 0x0010)}
+
+
+def activar_dpi():
+    """Sin esto, Windows daría coordenadas escaladas en pantallas al 125% o 150%."""
+    try:
+        user32.SetProcessDpiAwarenessContext.argtypes = (ctypes.c_void_p,)
+        if user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4)):
+            return
+    except AttributeError:
+        pass
+    user32.SetProcessDPIAware()
+
+
+user32.GetForegroundWindow.restype = wintypes.HWND
+user32.FindWindowW.restype = wintypes.HWND
+user32.FindWindowW.argtypes = (wintypes.LPCWSTR, wintypes.LPCWSTR)
+user32.LoadCursorW.restype = wintypes.HANDLE
+user32.LoadCursorW.argtypes = (wintypes.HINSTANCE, ctypes.c_void_p)
+user32.GetClassNameW.argtypes = (wintypes.HWND, wintypes.LPWSTR, ctypes.c_int)
+for _nombre in ("IsWindow", "IsIconic", "IsZoomed", "IsWindowVisible"):
+    getattr(user32, _nombre).argtypes = (wintypes.HWND,)
+ENUMERAR = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+user32.EnumWindows.argtypes = (ENUMERAR, wintypes.LPARAM)
