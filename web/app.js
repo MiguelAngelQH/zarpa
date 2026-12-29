@@ -439,9 +439,14 @@ function abrirPantalla() {
     }
     dibujar();
   };
-  ws.onclose = () => {
+  ws.onclose = (e) => {
     if (video !== ws) return;
     video = null;
+    if (e.code === 4002) {
+      if (verPantalla) $('pantalla').click();
+      avisar('Ya hay 4 celulares viendo la pantalla. Cuando uno la cierre podrás verla tú.');
+      return;
+    }
     if (verPantalla && canal?.readyState === WebSocket.OPEN) setTimeout(() => { if (verPantalla && !video) abrirPantalla(); }, 1000);
   };
 }
