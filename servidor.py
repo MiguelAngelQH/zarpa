@@ -405,7 +405,7 @@ class Teclado:
             elif letra == "\t":
                 teclas += [self._vk(0x09), self._vk(0x09, True)]
             elif letra >= " ":
-                crudo = letra.encode("utf-16-le")
+                crudo = letra.encode("utf-16-le", "surrogatepass")
                 for (unidad,) in struct.iter_unpack("<H", crudo):
                     teclas += [(0, unidad, self.UNICODE), (0, unidad, self.UNICODE | self.SOLTAR)]
         self._enviar(teclas)
@@ -490,19 +490,127 @@ def ip_local():
             return None
 
 
-def cargar_clave():
-    archivo = DATOS / "clave.txt"
-    if archivo.exists():
-        clave = archivo.read_text("ascii").strip()
-        if len(clave) >= 20:
-            return clave
-    return renovar_clave()
+def guardar_entero(archivo, datos):
+    """Escribe al lado y reemplaza: un corte de luz no deja el archivo a medias."""
+    nuevo = archivo.with_suffix(".nuevo")
+    nuevo.write_bytes(datos)
+    os.replace(nuevo, archivo)
 
 
-def renovar_clave():
-    clave = secrets.token_urlsafe(18)
-    (DATOS / "clave.txt").write_text(clave, "ascii")
-    return clave
+def huella(secreto):
+    return hashlib.sha256(secreto.encode("utf8", "surrogatepass")).hexdigest()
+
+
+class Dispositivos:
+    """Celulares autorizados.
+
+    El código QR sirve una sola vez y vence. A cambio de él, cada celular recibe su
+    propia llave, que se le puede quitar sin afectar a los demás. Aquí solo se guarda
+    la huella de cada llave: con el archivo no se puede entrar.
+    """
+
+    MAXIMO = 20
+    VIGENCIA = 600  # segundos que sirve un código sin usar
+
+    def __init__(self, archivo, reloj=time.time):
+        self.archivo = archivo
+        self.reloj = reloj
+        self.lista = {}
+        self.codigos = []  # (código, cuándo se creó), el vigente al final
+        try:
+            for d in json.loads(archivo.read_text("utf8")):
+                if len(d["huella"]) == 64 and isinstance(d["id"], str):
+                    self.lista[d["id"]] = {
+                        "nombre": self.limpiar(d["nombre"]), "huella": str(d["huella"]), "visto": float(d["visto"]),
+                    }
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError, KeyError, TypeError):
+            self.lista = {}  # dañado: mejor pedir el código otra vez que dejar entrar
+
+    @staticmethod
+    def limpiar(nombre):
+        letras = "".join(c for c in str(nombre)[:200] if c.isprintable())
+        return " ".join(letras.split())[:32] or "Celular"
+
+    def guardar(self):
+        guardar_entero(
+            self.archivo, json.dumps([{"id": i, **d} for i, d in self.lista.items()], ensure_ascii=False).encode("utf8", "replace")
+        )
+
+    def codigo(self):
+        """El código para mostrar. Cambia a media vida, y el anterior aún sirve un rato."""
+        ahora = self.reloj()
+        self.codigos = [(c, t) for c, t in self.codigos if 0 <= ahora - t < self.VIGENCIA]
+        if not self.codigos or ahora - self.codigos[-1][1] >= self.VIGENCIA / 2:
+            self.codigos.append((secrets.token_urlsafe(18), ahora))
+        return self.codigos[-1][0]
+
+    def vincular(self, codigo, nombre):
+        """Cambia un código vigente por una llave nueva, o devuelve None."""
+        ahora = self.reloj()
+        buenos = [
+            hmac.compare_digest(huella(codigo), huella(c)) for c, t in self.codigos if 0 <= ahora - t < self.VIGENCIA
+        ]
+        if not any(buenos):
+            return None
+        self.codigos = []  # usado: ni este ni el anterior vuelven a servir
+        while len(self.lista) >= self.MAXIMO:
+            del self.lista[min(self.lista, key=lambda i: self.lista[i]["visto"])]
+        quien, secreto = secrets.token_hex(6), secrets.token_urlsafe(32)
+        self.lista[quien] = {"nombre": self.limpiar(nombre), "huella": huella(secreto), "visto": ahora}
+        self.guardar()
+        return quien, f"{quien}.{secreto}"
+
+    def entrar(self, llave):
+        """De quién es la llave, o None."""
+        quien, _, secreto = llave.partition(".")
+        d = self.lista.get(quien)
+        # Se compara igual aunque no exista, para no delatar cuáles existen.
+        bien = hmac.compare_digest(huella(secreto), d["huella"] if d else "0" * 64)
+        return quien if d and bien else None
+
+    def anotar(self, quien):
+        if quien in self.lista:
+            self.lista[quien]["visto"] = self.reloj()
+            self.guardar()
+
+    def quitar(self, quien):
+        if self.lista.pop(quien, None):
+            self.guardar()
+
+
+class Freno:
+    """Quien falla mucho deja de ser atendido un rato."""
+
+    FALLOS, VENTANA, CASTIGO, ESPERANDO = 8, 60, 120, 6
+
+    def __init__(self, reloj=time.monotonic):
+        self.reloj = reloj
+        self.fallos = {}
+        self.castigos = {}
+        self.pendientes = {}
+
+    def permite(self, ip):
+        if self.castigos.get(ip, 0) > self.reloj():
+            return False
+        return self.pendientes.get(ip, 0) < self.ESPERANDO and sum(self.pendientes.values()) < 40
+
+    def fallo(self, ip):
+        ahora = self.reloj()
+        self.castigos = {i: t for i, t in self.castigos.items() if t > ahora}
+        self.fallos = {i: v for i, v in self.fallos.items() if ahora - v[-1] < self.VENTANA}
+        recientes = [t for t in self.fallos.get(ip, []) if ahora - t < self.VENTANA] + [ahora]
+        self.fallos[ip] = recientes
+        if len(recientes) >= self.FALLOS:
+            self.castigos[ip] = ahora + self.CASTIGO
+            del self.fallos[ip]
+
+    def esperar(self, ip, cuantos):
+        n = self.pendientes.get(ip, 0) + cuantos
+        self.pendientes.pop(ip, None)
+        if n > 0:
+            self.pendientes[ip] = n
 
 
 def cargar_certificado(ip):
@@ -520,7 +628,7 @@ def cargar_certificado(ip):
             pass
 
     llave = ec.generate_private_key(ec.SECP256R1())
-    nombre = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Control de computadora")])
+    nombre = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Zarpa")])
     cert = (
         x509.CertificateBuilder()
         .subject_name(nombre)
@@ -549,9 +657,18 @@ def cargar_certificado(ip):
 
 
 def numero(valor, limite):
-    if isinstance(valor, bool) or not isinstance(valor, (int, float)) or not math.isfinite(valor):
+    if isinstance(valor, bool) or not isinstance(valor, (int, float)) or valor != valor:
         return 0.0
-    return max(-limite, min(limite, float(valor)))
+    return float(max(-limite, min(limite, valor)))
+
+
+def leer_mensaje(texto):
+    """Lo que manda el celular, o un mensaje vacío si no se entiende."""
+    try:
+        datos = json.loads(texto)
+    except (ValueError, RecursionError):
+        return {}
+    return datos if isinstance(datos, dict) else {}
 
 
 class Arranque:
@@ -596,12 +713,17 @@ def abrir_como_admin():
 
 
 class Servidor:
-    def __init__(self, clave, direccion):
-        self.clave = clave
+    POR_CELULAR = 4  # conexiones a la vez: control y pantalla, con margen al reconectar
+
+    def __init__(self, direccion, dispositivos, pase, mouse=None, teclado=None):
         self.direccion = direccion
-        self.abiertos = set()
-        self.mouse = Mouse()
-        self.teclado = Teclado()
+        self.dispositivos = dispositivos
+        self.pase = pase
+        self.freno = Freno()
+        self.abiertos = {}  # conexión: (id del celular, pedido)
+        self.al_vincular = None
+        self.mouse = mouse or Mouse()
+        self.teclado = teclado or Teclado()
         self.apagar = asyncio.Event()
         self.pidiendo = False
         self.al_mostrar = None
@@ -656,37 +778,73 @@ class Servidor:
         if self.vigia._forma() == "texto":
             await self._avisar(ws, "escribir")
 
-    async def _abrir(self, request):
-        """Acepta el WebSocket solo si viene de nuestra página y trae la clave."""
-        origen = request.headers.get("Origin", "")
-        if origen.split("://")[-1] != request.host:
+    async def _abrir(self, request, vincular=False):
+        """Acepta el WebSocket solo desde nuestra página y con una llave o un código válidos."""
+        ip = request.remote or "?"
+        if request.headers.get("Origin", "") + "/" != self.direccion:
             raise web.HTTPForbidden()
-        ws = web.WebSocketResponse(heartbeat=12, max_msg_size=4096, compress=False)
-        await ws.prepare(request)
+        if not self.freno.permite(ip):
+            raise web.HTTPTooManyRequests()
+        ws = web.WebSocketResponse(heartbeat=12, max_msg_size=4096, compress=False, timeout=1)
+        self.freno.esperar(ip, 1)
         try:
+            await ws.prepare(request)
             msg = await ws.receive(timeout=6)
-            datos = json.loads(msg.data) if msg.type == WSMsgType.TEXT else {}
-            clave = str(datos.get("k", ""))
-        except (asyncio.TimeoutError, ValueError, AttributeError):
-            clave = ""
-        if not hmac.compare_digest(clave.encode(), self.clave.encode()):
-            await ws.close(code=4001, message=b"clave")
+        except asyncio.TimeoutError:
+            msg = None
+        finally:
+            self.freno.esperar(ip, -1)
+        datos = leer_mensaje(msg.data) if msg and msg.type == WSMsgType.TEXT else {}
+        quien, llave = self.dispositivos.entrar(str(datos.get("d", ""))), None
+        if quien is None and vincular and datos.get("k"):
+            nuevo = self.dispositivos.vincular(str(datos["k"]), datos.get("n", ""))
+            if nuevo:
+                quien, llave = nuevo
+        if quien is None:
+            self.freno.fallo(ip)
+            await self._cortar(ws, request)
             return None
-        # Las conexiones ya cerradas se van soltando aquí.
-        self.abiertos = {w for w in self.abiertos if not w.closed} | {ws}
+        propias = [w for w, (otro, _) in self.abiertos.items() if otro == quien]
+        for vieja in propias[: max(0, len(propias) + 1 - self.POR_CELULAR)]:
+            asyncio.ensure_future(self._cortar(vieja, self.abiertos.pop(vieja)[1], 1000))
+        self.abiertos[ws] = quien, request
+        self.dispositivos.anotar(quien)
+        if llave:
+            await self._mandar(ws, {"t": "llave", "d": llave})
+            if self.al_vincular:
+                self.al_vincular(self.dispositivos.lista[quien]["nombre"])
         return ws
 
-    async def desvincular(self, ws):
-        """El celular se despide: su clave deja de servir, también en enlaces viejos."""
-        self.clave = renovar_clave()
-        await self._mandar(ws, {"t": "adios"})
-        await asyncio.gather(
-            *(w.close(code=4001, message=b"clave") for w in list(self.abiertos) if not w.closed),
-            return_exceptions=True,
-        )
+    async def _cortar(self, ws, request, motivo=4001, aviso=None):
+        """Cierra ya, aunque el otro lado no conteste."""
+        try:
+            async with asyncio.timeout(1.5):
+                if aviso:
+                    await self._mandar(ws, aviso)
+                await ws.close(code=motivo, message=b"")
+        except (asyncio.TimeoutError, ConnectionError, RuntimeError):
+            pass
+        finally:
+            if request.transport:
+                request.transport.abort()
+
+    async def expulsar(self, quienes, por):
+        """Quita la llave a esos celulares y corta lo que tengan abierto."""
+        for quien in quienes:
+            self.dispositivos.quitar(quien)
+        # Salen de la lista antes de cualquier espera: desde aquí no se les obedece nada más.
+        suyas = [(w, self.abiertos.pop(w)[1]) for w in [w for w, (q, _) in self.abiertos.items() if q in quienes]]
+        await asyncio.gather(*(self._cortar(w, r, aviso={"t": "adios", "por": por}) for w, r in suyas))
+
+    def _soltar(self, ws):
+        """La conexión terminó."""
+        self.canales.discard(ws)
+        quien, _ = self.abiertos.pop(ws, (None, None))
+        if quien:
+            self.dispositivos.anotar(quien)
 
     async def control(self, request):
-        ws = await self._abrir(request)
+        ws = await self._abrir(request, vincular=True)
         if ws is None:
             return web.Response(status=403)
         presionados = set()
@@ -711,13 +869,12 @@ class Servidor:
                     continue
                 if msg.type in (WSMsgType.CLOSE, WSMsgType.CLOSING, WSMsgType.CLOSED, WSMsgType.ERROR):
                     break
+                if ws not in self.abiertos:  # lo desconectaron: ni un mensaje más
+                    break
                 if msg.type != WSMsgType.TEXT:
                     continue
-                try:
-                    d = json.loads(msg.data)
-                    tipo = d.get("t")
-                except (ValueError, AttributeError):
-                    continue
+                d = leer_mensaje(msg.data)
+                tipo = d.get("t")
                 if tipo == "e":
                     await self._mandar(ws, {"t": "e"})
                 elif tipo == "m":
@@ -728,9 +885,9 @@ class Servidor:
                     self.mouse.ir(*self._punto(d))
                     self.mouse.boton(d["b"], True)
                     self.mouse.boton(d["b"], False)
-                    if d["b"] == "l":
+                    tareas = [x for x in tareas if not x.done()]
+                    if d["b"] == "l" and len(tareas) < 4:
                         tareas.append(asyncio.create_task(self._ofrecer_teclado(ws)))
-                        tareas = [x for x in tareas if not x.done()]
                 elif tipo == "x":
                     self.teclado.escribir(
                         str(d.get("s", ""))[:1000], int(max(numero(d.get("b"), 1000), 0))
@@ -749,7 +906,7 @@ class Servidor:
                 elif tipo == "c":
                     self.mouse.centrar()
                 elif tipo == "z":
-                    await self.desvincular(ws)
+                    await self.expulsar({self.abiertos[ws][0]}, "celular")
                     break
                 elif tipo == "s":
                     self.poner_skin(d.get("s"))
@@ -757,7 +914,7 @@ class Servidor:
             # Si el celular se desconecta en pleno arrastre, no dejar el clic pegado.
             for boton in presionados:
                 self.mouse.boton(boton, False)
-            self.canales.discard(ws)
+            self._soltar(ws)
         return ws
 
     async def pantalla(self, request):
@@ -766,7 +923,7 @@ class Servidor:
             return web.Response(status=403)
         estado = {"calidad": "rapida"}
         # Hasta dos cuadros en camino: aprovecha el WiFi sin acumular retraso.
-        libres = asyncio.Semaphore(2)
+        libres = asyncio.BoundedSemaphore(2)
 
         async def emitir():
             anterior = None
@@ -795,16 +952,22 @@ class Servidor:
         tareas = [asyncio.create_task(emitir()), asyncio.create_task(seguir_cursor())]
         try:
             async for msg in ws:
+                if ws not in self.abiertos:
+                    break
                 if msg.type != WSMsgType.TEXT:
                     continue
                 if msg.data == "ok":
-                    libres.release()
+                    try:
+                        libres.release()
+                    except ValueError:
+                        pass  # confirmó un cuadro que no se le mandó
                 elif msg.data in Captura.CALIDADES:
                     estado["calidad"] = msg.data
         finally:
             for tarea in tareas:
                 tarea.cancel()
             await asyncio.gather(*tareas, return_exceptions=True)
+            self._soltar(ws)
         return ws
 
     # ---- panel de la computadora
@@ -814,21 +977,48 @@ class Servidor:
 
     async def qr(self, request):
         salida = io.BytesIO()
-        segno.make(f"{self.direccion}#k={self.clave}", error="m").save(
+        segno.make(f"{self.direccion}#k={self.dispositivos.codigo()}", error="m").save(
             salida, kind="svg", border=0, dark="#111111", light=None, xmldecl=False, omitsize=True
         )
         return web.Response(body=salida.getvalue(), content_type="image/svg+xml")
 
+    async def entrar_al_panel(self, request):
+        """La app abre el panel con un pase que cambia cada vez que se enciende."""
+        if not hmac.compare_digest(huella(request.query.get("p", "")), huella(self.pase)):
+            raise web.HTTPForbidden()
+        respuesta = web.HTTPFound("/?ventana" if "ventana" in request.query else "/")
+        respuesta.set_cookie("zarpa", self.pase, httponly=True, samesite="Strict", path="/")
+        raise respuesta
+
+    async def vivo(self, request):
+        return web.json_response({"app": "zarpa"})
+
+    async def quitar_dispositivo(self, request):
+        try:
+            datos = leer_mensaje(await request.text())
+        except UnicodeDecodeError:
+            datos = {}
+        quienes = set(self.dispositivos.lista)
+        if datos.get("todos") is not True:
+            quienes &= {str(datos.get("id"))}
+        await self.expulsar(quienes, "computadora")
+        return await self.estado(request)
+
     async def estado(self, request):
+        conectados = {self.abiertos[ws][0] for ws in self.canales if ws in self.abiertos}
         return web.json_response(
             {
-                "conectados": len(self.canales),
+                "conectados": len(conectados),
+                "dispositivos": [
+                    {"id": i, "nombre": d["nombre"], "visto": d["visto"], "conectado": i in conectados}
+                    for i, d in sorted(self.dispositivos.lista.items(), key=lambda x: (x[0] not in conectados, -x[1]["visto"]))
+                ],
                 "skin": self.skin,
                 "arranque": Arranque.activo(),
                 "admin": es_admin(),
                 "ventana": bool(self.al_mostrar),
                 "guia": (DATOS / "guia.txt").exists(),
-                "codigo": hashlib.sha256((self.direccion + self.clave).encode()).hexdigest()[:10],
+                "codigo": hashlib.sha256((self.direccion + self.dispositivos.codigo()).encode()).hexdigest()[:10],
             }
         )
 
@@ -863,24 +1053,44 @@ class Servidor:
         return web.json_response({})
 
 
-@web.middleware
-async def solo_laptop(request, handler):
-    # El panel muestra la clave: se ignora cualquier nombre de host que no sea local.
-    if request.host.rsplit(":", 1)[0] not in ("127.0.0.1", "localhost"):
-        raise web.HTTPForbidden()
-    # Otra página abierta en la computadora no puede mandar esta cabecera.
-    if request.method == "POST" and request.headers.get("X-Panel") != "1":
-        raise web.HTTPForbidden()
-    return await handler(request)
+def solo_esta_computadora(pase):
+    """El panel muestra el código: solo se abre desde aquí y con el pase de la app."""
+
+    @web.middleware
+    async def revisar(request, handler):
+        # Con otro nombre de host, una página de internet podría hacerse pasar por local.
+        if request.host != f"127.0.0.1:{PUERTO_PANEL}":
+            raise web.HTTPForbidden()
+        if request.path not in ("/vivo", "/entrar"):
+            if not hmac.compare_digest(huella(request.cookies.get("zarpa", "")), huella(pase)):
+                raise web.HTTPForbidden()
+            # Otra página abierta en la computadora no puede mandar esta cabecera.
+            if request.method == "POST" and request.headers.get("X-Panel") != "1":
+                raise web.HTTPForbidden()
+        return await handler(request)
+
+    return revisar
+
+
+def solo_nuestra_direccion(direccion):
+    @web.middleware
+    async def revisar(request, handler):
+        if request.host != direccion.split("/")[2]:
+            raise web.HTTPForbidden()
+        return await handler(request)
+
+    return revisar
 
 
 async def cabeceras(request, respuesta):
+    respuesta.headers["Server"] = "Zarpa"
     respuesta.headers["Cache-Control"] = "no-store"
     respuesta.headers["X-Content-Type-Options"] = "nosniff"
     respuesta.headers["Referrer-Policy"] = "no-referrer"
     respuesta.headers["Content-Security-Policy"] = (
         "default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' blob: data:; "
-        "style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
+        "style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'; "
+        "frame-ancestors 'none'"
     )
 
 
@@ -908,8 +1118,8 @@ def ya_encendido():
     try:
         # Si no hay nadie, Windows tarda dos segundos en decirlo: se espera menos.
         socket.create_connection(("127.0.0.1", PUERTO_PANEL), timeout=0.3).close()
-        with urllib.request.urlopen(f"http://127.0.0.1:{PUERTO_PANEL}/estado", timeout=2) as r:
-            return b"conectados" in r.read()
+        with urllib.request.urlopen(f"http://127.0.0.1:{PUERTO_PANEL}/vivo", timeout=2) as r:
+            return b"zarpa" in r.read()
     except OSError:
         return False
 
@@ -918,6 +1128,9 @@ async def principal(opciones):
     """Mantiene la app encendida. Si cambia la red, vuelve a abrirse en la nueva."""
     asyncio.get_running_loop().set_exception_handler(errores)
     abrir = not opciones.sin_panel
+    (DATOS / "clave.txt").unlink(missing_ok=True)  # la clave única de la versión 1.0
+    opciones.pase = secrets.token_urlsafe(24)
+    guardar_entero(DATOS / "pase.txt", opciones.pase.encode())
     while True:
         ip = "127.0.0.1" if opciones.prueba else (opciones.ip or ip_local())
         if not ip:
@@ -931,19 +1144,9 @@ async def principal(opciones):
         abrir = False
 
 
-async def servir(opciones, ip, abrir):
-    """Devuelve True si hay que apagar, False si cambió la red."""
-    clave = cargar_clave()
-    esquema = "http" if opciones.prueba else "https"
-    servidor = Servidor(clave, f"{esquema}://{ip}:{PUERTO}/")
-    servidor.al_mostrar = opciones.al_mostrar
-
-    contexto = None
-    if not opciones.prueba:
-        contexto = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        contexto.load_cert_chain(*cargar_certificado(ip))
-
-    control = web.Application()
+def crear_paginas(servidor):
+    """Las dos puertas: la del celular y el panel de esta computadora."""
+    control = web.Application(middlewares=[solo_nuestra_direccion(servidor.direccion)], client_max_size=4096)
     control.on_response_prepare.append(cabeceras)
     control.add_routes(
         [
@@ -958,7 +1161,7 @@ async def servir(opciones, ip, abrir):
             web.get("/pantalla", servidor.pantalla),
         ]
     )
-    panel = web.Application(middlewares=[solo_laptop])
+    panel = web.Application(middlewares=[solo_esta_computadora(servidor.pase)], client_max_size=4096)
     panel.on_response_prepare.append(cabeceras)
     panel.add_routes(
         [
@@ -974,10 +1177,29 @@ async def servir(opciones, ip, abrir):
             web.post("/admin", servidor.ser_admin),
             web.post("/mostrar", servidor.mostrar),
             web.post("/guia", servidor.guia_vista),
+            web.post("/quitar", servidor.quitar_dispositivo),
+            web.get("/entrar", servidor.entrar_al_panel),
+            web.get("/vivo", servidor.vivo),
         ]
     )
+    return control, panel
 
-    corredores = [web.AppRunner(a, access_log=None, shutdown_timeout=1) for a in (control, panel)]
+
+async def servir(opciones, ip, abrir):
+    """Devuelve True si hay que apagar, False si cambió la red."""
+    esquema = "http" if opciones.prueba else "https"
+    dispositivos = Dispositivos(DATOS / "dispositivos.json")
+    servidor = Servidor(f"{esquema}://{ip}:{PUERTO}/", dispositivos, opciones.pase)
+    servidor.al_mostrar = opciones.al_mostrar
+    servidor.al_vincular = opciones.al_vincular
+
+    contexto = None
+    if not opciones.prueba:
+        contexto = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        contexto.minimum_version = ssl.TLSVersion.TLSv1_2
+        contexto.load_cert_chain(*cargar_certificado(ip))
+
+    corredores = [web.AppRunner(a, access_log=None, shutdown_timeout=1) for a in crear_paginas(servidor)]
     for corredor in corredores:
         await corredor.setup()
     try:
@@ -994,7 +1216,7 @@ async def servir(opciones, ip, abrir):
     if opciones.al_encender:
         opciones.al_encender()
     if abrir:
-        webbrowser.open(direccion)
+        webbrowser.open(enlace_del_panel())
     try:
         while True:
             try:
@@ -1027,10 +1249,22 @@ def rendir_siempre():
     sys.setswitchinterval(0.001)
 
 
+def pase_guardado():
+    try:
+        return (DATOS / "pase.txt").read_text("ascii").strip()
+    except OSError:
+        return ""
+
+
+def enlace_del_panel(extra=""):
+    return f"http://127.0.0.1:{PUERTO_PANEL}/entrar?p={pase_guardado()}{extra}"
+
+
 def pedir_al_panel(ruta):
     """Le habla a la copia que ya está abierta."""
     pedido = urllib.request.Request(
-        f"http://127.0.0.1:{PUERTO_PANEL}/{ruta}", data=b"", headers={"X-Panel": "1"}, method="POST"
+        f"http://127.0.0.1:{PUERTO_PANEL}/{ruta}",
+        data=b"", headers={"X-Panel": "1", "Cookie": f"zarpa={pase_guardado()}"}, method="POST",
     )
     try:
         with urllib.request.urlopen(pedido, timeout=4) as respuesta:
@@ -1057,7 +1291,7 @@ if __name__ == "__main__":
     parser.add_argument("--sin-panel", action="store_true", help="no abrir el panel en el navegador")
     parser.add_argument("--prueba", action="store_true", help="solo en esta computadora y sin HTTPS")
     parser.add_argument("--relevo", action="store_true", help=argparse.SUPPRESS)
-    parser.set_defaults(al_encender=None, al_mostrar=None)
+    parser.set_defaults(al_encender=None, al_mostrar=None, al_vincular=None)
     argumentos = parser.parse_args()
     DATOS.mkdir(exist_ok=True)
     activar_dpi()
@@ -1065,7 +1299,7 @@ if __name__ == "__main__":
         esperar_cierre()
     if ya_encendido():
         if not argumentos.sin_panel:
-            webbrowser.open(f"http://127.0.0.1:{PUERTO_PANEL}/")
+            webbrowser.open(enlace_del_panel())
         sys.exit()
     preparar()
     try:
