@@ -576,3 +576,52 @@ class Servidor:
                 self.mouse.boton(boton, False)
             self.canales.discard(ws)
         return ws
+
+    async def pantalla(self, request):
+        ws = await self._abrir(request)
+        if ws is None:
+            return web.Response(status=403)
+        estado = {"calidad": "rapida"}
+        # Hasta dos cuadros en camino: aprovecha el WiFi sin acumular retraso.
+        libres = asyncio.Semaphore(2)
+
+        async def emitir():
+            anterior = None
+            while not ws.closed:
+                await libres.acquire()
+                inicio = time.monotonic()
+                cuadro, anterior = await self.captura.tomar(estado["calidad"], anterior)
+                if cuadro:
+                    await ws.send_bytes(cuadro)
+                else:
+                    libres.release()
+                    if cuadro is None:
+                        await asyncio.sleep(0.5)
+                await asyncio.sleep(max(0.004, 0.033 - (time.monotonic() - inicio)))
+
+        async def seguir_cursor():
+            # El cursor viaja aparte de la imagen, por eso se ve fluido.
+            previo = None
+            while not ws.closed:
+                cursor = self.captura.cursor()
+                if cursor != previo:
+                    previo = cursor
+                    await ws.send_bytes(cursor)
+                await asyncio.sleep(0.02)
+
+        tareas = [asyncio.create_task(emitir()), asyncio.create_task(seguir_cursor())]
+        try:
+            async for msg in ws:
+                if msg.type != WSMsgType.TEXT:
+                    continue
+                if msg.data == "ok":
+                    libres.release()
+                elif msg.data in Captura.CALIDADES:
+                    estado["calidad"] = msg.data
+        finally:
+            for tarea in tareas:
+                tarea.cancel()
+            await asyncio.gather(*tareas, return_exceptions=True)
+        return ws
+
+    # ---- panel de la laptop
