@@ -569,3 +569,64 @@ export class Escena extends Lienzo {
     for (const m of this.motas) l.girado(px + m.x * e * 1.6, base - (m.y + this.y * 0.4) * e, m.a, () => l.figura(corazon(0, 0, (8 + (m.s % 3) * 3) * e * (0.6 + m.v * 0.6)), '#ff3b4e', 3.4, { dx: 0, dy: 0 }));
   }
 }
+
+// ---------------------------------------------------------------- desfile
+
+export class Desfile extends Lienzo {
+  constructor(lienzo, medida, cantidad, { fiesta = false } = {}) {
+    super(lienzo, medida);
+    this.punto = 2;
+    this.fiesta = fiesta;
+    this.t = 0;
+    this.gente = Array.from({ length: cantidad }, (_, i) => ({
+      ...ELENCO[i % ELENCO.length], u: (i + 0.5) / cantidad, y: 0, vy: 0, dir: i % 2 ? -1 : 1, fase: i * 2, anda: 1, pausa: 0, golpe: 0, reloj: i * 1.3,
+    }));
+    this.medir();
+    this.redibujar();
+  }
+
+  avanzar(dt) {
+    const { alto } = this;
+    this.t += dt;
+    for (const g of this.gente) {
+      g.reloj += dt;
+      if (g.y > 0 || g.vy > 0) {
+        g.y += g.vy * dt;
+        g.vy -= alto * 17 * dt;
+        if (g.y <= 0) { g.y = g.vy = 0; g.golpe = 1; }
+      } else {
+        g.golpe *= 0.3;
+        if (Math.random() < dt * (this.fiesta ? 1.1 : 0.14)) this.brincar(g);
+      }
+      if (g.pausa > 0) { g.pausa -= dt; g.anda = 0; } else {
+        g.anda = 1;
+        g.fase += dt * (g.bajo ? 6 : 6 + g.vel * 0.09);
+        g.u += (g.dir * g.vel * (alto / 64) * (g.prisa > 0 ? 2.6 : 1) * dt) / this.W;
+        if (Math.random() < dt * 0.13) g.pausa = 0.7 + Math.random() * 2;
+        else if (Math.random() < dt * 0.05) g.dir *= -1;
+      }
+      if (g.prisa > 0) g.prisa -= dt;
+      const m = (alto * 0.42) / this.W;
+      if (g.u < m) { g.u = m; g.dir = 1; }
+      if (g.u > 1 - m) { g.u = 1 - m; g.dir = -1; }
+    }
+  }
+  festejar(si) { this.fiesta = si; }
+  brincar(g, f = 1) {
+    if (g.y === 0) g.vy = this.alto * (g.bajo ? 2.4 : 4.2) * f * (0.8 + Math.random() * 0.3);
+  }
+  saltar() { if (!quieto.matches) this.gente.forEach((g) => this.brincar(g, 1.1)); }
+  correr(dir) { for (const g of this.gente) { g.dir = dir; g.pausa = 0; g.prisa = 0.5; } }
+
+  pintar() {
+    if (!this.gente) return;
+    const { alto } = this, e = alto / 186;
+    for (const g of this.gente) {
+      const golpe = g.golpe > 0.05 ? g.golpe : 0, ciclo = g.reloj % 4.1, aire = g.y > 1;
+      this.personaje(g.d, g.u * this.W, this.H - 3 - g.y, e * (g.escala || 1), g.dir, {
+        fase: g.fase, anda: aire ? 0 : g.anda, inclina: g.anda * 0.06, mx: 0.35, my: g.anda ? 0 : Math.sin(g.reloj * 2) * 0.5,
+        ala: aire ? 0.95 : 0.25, parpadeo: ciclo < 0.18 ? 1 : 0, aire,
+      }, PUNTO ? 0.95 : e < 0.5 ? 1.45 : 1.1, 1 + golpe * 0.2, 1 - golpe * 0.24);
+    }
+  }
+}
