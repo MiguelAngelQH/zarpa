@@ -1,0 +1,60 @@
+@font-face { font-family: Jersey; src: url(fuente/jersey-10.woff2) format("woff2"); font-display: block; }
+@font-face { font-family: Terminal; src: url(fuente/vt323.woff2) format("woff2"); font-display: block; }
+@font-face { font-family: Londrina; src: url(fuente/londrina-solid.woff2) format("woff2"); font-display: block; }
+@font-face { font-family: Marcador; src: url(fuente/rock-salt.woff2) format("woff2"); font-display: block; }
+
+/* ---------- los dos estilos ---------- */
+:root {
+  --tinta: #0a0a24; --fondo: #101040; --texto: #f3dfb3; --papel: #f3dfb3;
+  --uno: #1fa79e; --dos: #f47a2c; --tres: #f7b538; --barra: #3b2483; --contra: #0a0a24;
+  --titulo: Jersey, monospace; --cuerpo: Terminal, monospace; --nota: var(--cuerpo);
+  --t: 21px;
+  color-scheme: light;
+}
+:root[data-tema="monstruos"] {
+  --tinta: #14110f; --fondo: #171412; --texto: #f6ead0; --papel: #f6ead0;
+  --uno: #a8e000; --dos: #ff6b1a; --tres: #ff6b1a; --barra: #171412;
+  --titulo: Londrina, Impact, sans-serif; --cuerpo: "Segoe UI", Roboto, system-ui, sans-serif; --nota: Marcador, cursive;
+  --t: 16px;
+}
+
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { font: 400 var(--t)/1.2 var(--cuerpo); color: var(--texto); background-color: var(--fondo); -webkit-user-select: none; user-select: none; }
+[data-tema="retro"] body {
+  background-image: linear-gradient(#251a63 2px, transparent 2px), linear-gradient(90deg, #251a63 2px, transparent 2px);
+  background-size: 24px 24px;
+}
+[data-tema="monstruos"] body {
+  font-weight: 500;
+  background-image: repeating-linear-gradient(102deg, transparent 0 37px, #221e1b 37px 39px, transparent 39px 71px), repeating-linear-gradient(8deg, transparent 0 53px, #1f1b18 53px 55px);
+}
+button { font: inherit; color: inherit; border: 0; border-radius: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 3px solid var(--tres); outline-offset: 4px; }
+canvas { display: block; }
+[data-tema="retro"] :is(.paisaje, .tira) { image-rendering: pixelated; }
+.icono { width: 27px; height: 27px; fill: currentColor; display: block; position: relative; }
+
+/* Piezas: en retro llevan marco de píxeles; en monstruos, papel rasgado. */
+[data-tinta] { position: relative; isolation: isolate; --cara: var(--papel); color: var(--tinta); }
+.papel { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; z-index: -1; pointer-events: none; }
+.papel .orilla { fill: var(--borde, #cbb98f); }
+.papel .cara { fill: var(--cara); }
+.papel .gasto { fill: var(--fondo); opacity: .8; }
+[data-tema="retro"] .papel { display: none; }
+[data-tema="retro"] [data-tinta] {
+  background: var(--cara);
+  --s: 6px;
+  /* esquinas escalonadas, luz arriba y sombra dura */
+  box-shadow: 0 -3px var(--tinta), 0 3px var(--tinta), -3px 0 var(--tinta), 3px 0 var(--tinta),
+    inset 3px 3px #ffffff80, inset -3px -3px #0a0a2440, var(--s) calc(var(--s) + 3px) #0a0a24b8, calc(var(--s) + 3px) var(--s) #0a0a24b8;
+}
+[data-tema="retro"] button[data-tinta]:active, [data-tema="retro"] .tecla.presionado {
+  transform: translate(4px, 5px);
+  box-shadow: 0 -3px var(--tinta), 0 3px var(--tinta), -3px 0 var(--tinta), 3px 0 var(--tinta), inset 4px 4px #0a0a2459, inset -3px -3px #ffffff40;
+}
+[data-tema="monstruos"] button[data-tinta]:active, [data-tema="monstruos"] .tecla.presionado { transform: scale(.96) rotate(-1deg); }
+
+h1, h2, .tecla, .principal, .equipo strong { font-family: var(--titulo); font-weight: 400; text-transform: uppercase; }
+[data-tema="retro"] :is(h1, h2, .tecla, .principal, .equipo strong) { -webkit-text-stroke: .028em currentColor; letter-spacing: .02em; }
+[data-tema="monstruos"] :is(h1, h2) { -webkit-mask: var(--grano); mask: var(--grano); }
