@@ -112,6 +112,109 @@ ENUMERAR = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 user32.EnumWindows.argtypes = (ENUMERAR, wintypes.LPARAM)
 
 
+class CURSORINFO(ctypes.Structure):
+    _fields_ = [
+        ("cbSize", wintypes.DWORD),
+        ("flags", wintypes.DWORD),
+        ("hCursor", wintypes.HANDLE),
+        ("ptScreenPos", wintypes.POINT),
+    ]
+
+
+class Vigia:
+    """Detecta qué pasa en la laptop para que el celular lo haga sentir.
+
+    Solo salen nombres de sucesos ("abre", "enlace"...), nunca títulos ni contenido.
+    """
+
+    # Barra de tareas y vistas de paso: no cuentan como ventanas.
+    DE_PASO = {
+        "Shell_TrayWnd",
+        "Shell_SecondaryTrayWnd",
+        "ForegroundStaging",
+        "MultitaskingViewFrame",
+        "XamlExplorerHostIslandWindow",
+        "TaskSwitcherWnd",
+        "#32768",
+    }
+
+    def __init__(self):
+        self.formas = {
+            user32.LoadCursorW(None, 32649): "enlace",
+            user32.LoadCursorW(None, 32513): "texto",
+            user32.LoadCursorW(None, 32514): "espera",
+        }
+        self.empezar()
+
+    def empezar(self):
+        self.conocidas = set()
+
+        def anotar(ventana, _):
+            if user32.IsWindowVisible(ventana):
+                self.conocidas.add(ventana)
+            return True
+
+        user32.EnumWindows(ENUMERAR(anotar), 0)
+        self.ventana = user32.GetForegroundWindow()
+        self.conocidas.add(self.ventana)
+        self.grande = bool(user32.IsZoomed(self.ventana))
+        self.forma = self._forma()
+        self.menu = self._menu()
+
+    def _forma(self):
+        info = CURSORINFO(cbSize=ctypes.sizeof(CURSORINFO))
+        if not user32.GetCursorInfo(ctypes.byref(info)):
+            return None
+        return self.formas.get(info.hCursor)
+
+    @staticmethod
+    def _menu():
+        menu = user32.FindWindowW("#32768", None)
+        return bool(menu and user32.IsWindowVisible(menu))
+
+    @staticmethod
+    def _clase(ventana):
+        texto = ctypes.create_unicode_buffer(128)
+        user32.GetClassNameW(ventana, texto, 128)
+        return texto.value
+
+    def _cambio_de_ventana(self, nueva):
+        clase = self._clase(nueva)
+        if clase in self.DE_PASO:
+            return None
+        previa, self.ventana = self.ventana, nueva
+        estrena = nueva not in self.conocidas
+        self.conocidas = {v for v in self.conocidas if user32.IsWindow(v)} | {nueva}
+        self.grande = bool(user32.IsZoomed(nueva))
+        if estrena:
+            return "aviso" if clase == "#32770" else "abre"
+        if previa and not (user32.IsWindow(previa) and user32.IsWindowVisible(previa)):
+            return "cierra"
+        if previa and user32.IsIconic(previa):
+            return "minimiza"
+        return "cambio"
+
+    def revisar(self):
+        sucesos = []
+        actual = user32.GetForegroundWindow()
+        if actual and actual != self.ventana:
+            sucesos.append(self._cambio_de_ventana(actual))
+        elif actual:
+            grande = bool(user32.IsZoomed(actual))
+            if grande != self.grande and not user32.IsIconic(actual):
+                self.grande = grande
+                sucesos.append("maximiza" if grande else "restaura")
+        menu = self._menu()
+        if menu and not self.menu:
+            sucesos.append("menu")
+        self.menu = menu
+        forma = self._forma()
+        if forma != self.forma:
+            sucesos.append(forma)
+        self.forma = forma
+        return [s for s in sucesos if s]
+
+
 class Mouse:
     """Mueve el cursor de forma continua en su propio hilo.
 
