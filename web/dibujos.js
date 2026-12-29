@@ -50,3 +50,64 @@ const CUADRO = 1000 / 12;
 export const quieto = { matches: false };
 // Sirve igual en la página que en el hilo de pintura.
 const nuevoLienzo = (w, h) => ('OffscreenCanvas' in globalThis ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h }));
+
+// ---------------------------------------------------------------- pincel
+
+const azar = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+// Ruido precalculado: se consulta miles de veces por cuadro.
+const TABLA = Float32Array.from({ length: 4096 }, (_, i) => azar(i + 0.5) * 2 - 1);
+function ruido(x, semilla) {
+  const i = Math.floor(x), f = x - i, t = f * f * (3 - 2 * f), k = i + ((semilla * 397) | 0);
+  const a = TABLA[k & 4095];
+  return a + (TABLA[(k + 1) & 4095] - a) * t;
+}
+
+// malla: distancia entre puntos. Los dibujos pequeños necesitan menos.
+function densificar(p, cerrado, recto, malla = 4) {
+  const n = p.length, sal = [], fin = cerrado ? n : n - 1;
+  for (let i = 0; i < fin; i++) {
+    const a = cerrado ? p[(i - 1 + n) % n] : p[Math.max(i - 1, 0)], b = p[i];
+    const c = p[cerrado ? (i + 1) % n : i + 1], d = cerrado ? p[(i + 2) % n] : p[Math.min(i + 2, n - 1)];
+    const largo = Math.hypot(c[0] - b[0], c[1] - b[1]);
+    if (largo < 0.01) continue;
+    const pasos = Math.min(Math.max(Math.ceil(largo / malla), 2), recto ? 200 : 16);
+    for (let k = 0; k < pasos; k++) {
+      const t = k / pasos;
+      if (recto) { sal.push([b[0] + (c[0] - b[0]) * t, b[1] + (c[1] - b[1]) * t]); continue; }
+      const t2 = t * t, t3 = t2 * t;
+      const wa = (-t + 2 * t2 - t3) / 2, wb = (2 - 5 * t2 + 3 * t3) / 2, wc = (t + 4 * t2 - 3 * t3) / 2, wd = (t3 - t2) / 2;
+      sal.push([a[0] * wa + b[0] * wb + c[0] * wc + d[0] * wd, a[1] * wa + b[1] * wb + c[1] * wc + d[1] * wd]);
+    }
+  }
+  if (!cerrado) sal.push(p[n - 1]);
+  return sal;
+}
+
+function temblar(p, semilla, hervor, amp) {
+  let largo = 0;
+  return p.map((q, i) => {
+    if (i) largo += Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]);
+    const d = (s) => ruido(largo / 26, semilla + s) * amp + ruido(largo / 11, semilla + s + hervor * 31 + 7) * amp * 0.5;
+    return [q[0] + d(1), q[1] + d(2), largo];
+  });
+}
+
+// Contorno de una pincelada: engorda, adelgaza y termina en punta.
+function pincelada(puntos, { w = 4, cerrado = false, recto = false, amp = 0.9, semilla = 1, hervor = 0, romo = 0, malla = 4 } = {}) {
+  let p = densificar(puntos, cerrado, recto, malla);
+  if (p.length < 2) return []; // forma sin tamaño
+  if (cerrado) p = p.concat(p.slice(0, 4)); // al cerrar, la mano se pasa un poco
+  p = temblar(p, semilla, hervor, amp);
+  const total = p[p.length - 1][2];
+  const izq = [], der = [];
+  p.forEach((q, i) => {
+    const a = p[Math.max(i - 1, 0)], b = p[Math.min(i + 1, p.length - 1)];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l;
+    const punta = Math.max(romo, Math.min(1, ((Math.min(q[2], total - q[2]) + w * 0.4) / (w * 2)) ** 0.6));
+    const g = (w / 2) * punta * (0.98 + 0.36 * ruido(q[2] / 34, semilla + 5) + 0.1 * ruido(q[2] / 3.5, semilla + 9 + hervor));
+    izq.push([q[0] + nx * g, q[1] + ny * g]);
+    der.push([q[0] - nx * g, q[1] - ny * g]);
+  });
+  return izq.concat(der.reverse());
+}
