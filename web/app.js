@@ -206,3 +206,56 @@ for (const el of todos('[data-boton]')) {
   for (const fin of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(fin, (e) => soltar(el, e.pointerId));
 }
 addEventListener('contextmenu', (e) => e.preventDefault());
+
+// ---------------------------------------------------------------- desplazar
+
+const giroRueda = { resto: 0, muesca: 0, vel: 0, t: 0, inercia: 0 };
+function rodar(cantidad) {
+  giroRueda.resto += cantidad;
+  const entero = Math.trunc(giroRueda.resto / 12) * 12;
+  if (!entero) return;
+  enviar({ t: 'w', d: entero });
+  giroRueda.resto -= entero;
+  giroRueda.muesca += Math.abs(entero);
+  if (giroRueda.muesca >= 120) { giroRueda.muesca %= 120; vibrar('rueda'); }
+}
+function arrastrarRueda(cantidad) {
+  const ahora = performance.now(), dt = Math.max(ahora - giroRueda.t, 4);
+  giroRueda.vel = giroRueda.vel * 0.6 + (cantidad / dt) * 0.4;
+  giroRueda.t = ahora;
+  rodar(cantidad);
+}
+function frenarRueda() { cancelAnimationFrame(giroRueda.inercia); giroRueda.vel = giroRueda.resto = 0; }
+// Al soltar con impulso la página sigue deslizándose, como en el celular.
+function lanzarRueda() {
+  if (performance.now() - giroRueda.t > 60) giroRueda.vel = 0;
+  let previo = performance.now();
+  const seguir = (t) => {
+    const dt = Math.min(Math.max(t - previo, 0), 40);
+    previo = t;
+    giroRueda.vel *= 0.996 ** dt;
+    if (Math.abs(giroRueda.vel) < 0.06) return;
+    rodar(giroRueda.vel * dt);
+    giroRueda.inercia = requestAnimationFrame(seguir);
+  };
+  giroRueda.inercia = requestAnimationFrame(seguir);
+}
+{
+  const rueda = $('rueda');
+  let y = null, giro = 0;
+  rueda.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    rueda.setPointerCapture(e.pointerId);
+    frenarRueda();
+    y = e.clientY;
+  });
+  rueda.addEventListener('pointermove', (e) => {
+    if (y === null) return;
+    const d = e.clientY - y;
+    y = e.clientY;
+    rueda.style.setProperty('--giro', `${(giro += d)}px`);
+    arrastrarRueda(-d * 5);
+    if (Math.abs(d) > 3) desfile.hacer('correr', d > 0 ? 1 : -1);
+  });
+  for (const fin of ['pointerup', 'pointercancel']) rueda.addEventListener(fin, () => { if (y !== null) lanzarRueda(); y = null; });
+}
