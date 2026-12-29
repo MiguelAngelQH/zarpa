@@ -570,3 +570,42 @@ $('mover').addEventListener('click', () => {
   else pausar(!pausado);
 });
 new ResizeObserver(dibujar).observe(lienzo);
+
+// ---------------------------------------------------------------- teclado
+
+// El campo guarda unos caracteres invisibles para que la tecla de borrar del
+// celular siempre tenga algo que borrar y avise.
+const RELLENO = '\u200b'.repeat(8);
+const campo = $('campo');
+const mods = new Set();
+let antes = RELLENO;
+
+function limpiarCampo() {
+  campo.value = antes = RELLENO;
+  campo.setSelectionRange(RELLENO.length, RELLENO.length);
+  cuerpo.classList.remove('escrito');
+}
+function abrirTeclado() {
+  cuerpo.classList.add('escribiendo');
+  if (navigator.virtualKeyboard) navigator.virtualKeyboard.overlaysContent = true;
+  limpiarCampo();
+  campo.focus({ preventScroll: true });
+  medirTeclado();
+}
+function cerrarTeclado() {
+  cuerpo.classList.remove('escribiendo');
+  campo.blur();
+  soltarMods();
+  medirTeclado();
+}
+let altoTeclado = 0;
+function medirTeclado() {
+  const v = window.visualViewport;
+  const nuevo = Math.round(navigator.virtualKeyboard?.boundingRect.height || (v ? Math.max(innerHeight - v.height - v.offsetTop, 0) : 0));
+  document.documentElement.style.setProperty('--teclado', `${cuerpo.classList.contains('escribiendo') ? nuevo : 0}px`);
+  // Si el teclado se cerró con el botón atrás, se cierra también la barra.
+  if (altoTeclado > 80 && nuevo < 40 && cuerpo.classList.contains('escribiendo')) { altoTeclado = 0; cerrarTeclado(); return; }
+  altoTeclado = nuevo;
+}
+navigator.virtualKeyboard?.addEventListener('geometrychange', medirTeclado);
+window.visualViewport?.addEventListener('resize', medirTeclado);
