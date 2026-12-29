@@ -1,5 +1,5 @@
 @echo off
-title Control de la laptop
+title Zarpa
 cd /d "%~dp0"
 if not exist ".venv\listo" (
   echo Preparando por primera vez, tarda un momento...

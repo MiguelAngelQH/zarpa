@@ -6,5 +6,6 @@ if errorlevel 1 (
   exit /b
 )
 netsh advfirewall firewall delete rule name="Control de la laptop" >nul 2>&1
-netsh advfirewall firewall add rule name="Control de la laptop" dir=in action=allow protocol=TCP localport=8443 remoteip=localsubnet profile=any
+netsh advfirewall firewall delete rule name="Zarpa" >nul 2>&1
+netsh advfirewall firewall add rule name="Zarpa" dir=in action=allow protocol=TCP localport=8443 remoteip=localsubnet profile=any
 pause
