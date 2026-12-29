@@ -646,6 +646,155 @@ export class Desfile extends Lienzo {
   }
 }
 
+// ---------------------------------------------------------------- logo
+
+// Letras talladas a mano en una caja de 100 x 140, con su hueco.
+const LETRAS = {
+  Z: [[[0, 0], [100, 0], [100, 36], [46, 104], [100, 104], [100, 140], [0, 140], [0, 104], [54, 36], [0, 36]]],
+  A: [[[28, 0], [72, 0], [102, 140], [67, 140], [62, 114], [38, 114], [33, 140], [-2, 140]], [[43, 84], [50, 46], [57, 84]]],
+  R: [[[0, 0], [72, 0], [98, 22], [98, 64], [78, 84], [102, 140], [65, 140], [48, 96], [35, 96], [35, 140], [0, 140]], [[35, 32], [60, 32], [62, 62], [35, 64]]],
+  P: [[[0, 0], [74, 0], [100, 24], [100, 72], [74, 98], [35, 98], [35, 140], [0, 140]], [[35, 32], [62, 32], [64, 64], [35, 66]]],
+};
+
+// El nombre en grande: las letras caen, y los monstruitos rebotan sobre ellas.
+export class Logo extends Lienzo {
+  constructor(lienzo, medida, texto = 'ZARPA') {
+    super(lienzo, medida);
+    this.t = 0;
+    this.letras = [...texto].map((l, i) => ({ l, y: -1.6 - i * 0.55, vy: 0, golpe: 0, cae: true, hunde: 0, vh: 0, giro: (azar(i + 3) - 0.5) * 0.12 }));
+    const n = this.letras.length;
+    this.gente = [con(HEROE), ...ELENCO.map((g) => g.d)].slice(0, n).map((d, i) => ({ d, en: i, a: i, k: 1, dura: 0.7, alto: 1, espera: 1.5 + i * 0.22, golpe: 0, dir: i % 2 ? -1 : 1, vuelta: 0, visto: false }));
+    this.chispas = [];
+    this.medir();
+    this.redibujar();
+  }
+  saltar() { for (const g of this.gente) if (g.k >= 1) g.espera = Math.min(g.espera, Math.random() * 0.15); }
+
+  medir() {
+    super.medir();
+    this.fondo = null;
+    const n = this.letras?.length || 5;
+    this.e = Math.min((this.W * 0.92) / (n * 112), (this.H * 0.47) / 140, 2.6); // tamaño de letra
+    this.x0 = (this.W - (n * 112 - 12) * this.e) / 2;
+    this.piso = this.H * 0.92 - Math.max(this.H * 0.36 - 150 * this.e, 0) * 0.5;
+  }
+  chispear(x, y) {
+    for (let i = 0; i < 7; i++) this.chispas.push({ x, y, a: Math.PI * (1.05 + (0.9 * i) / 6), v: 1, s: i });
+  }
+
+  avanzar(dt) {
+    this.t += dt;
+    for (const q of this.letras) {
+      if (q.cae) {
+        q.vy += 9.5 * dt;
+        q.y += q.vy * dt;
+        if (q.y >= 0) {
+          q.y = 0;
+          q.vh = Math.min(q.vy, 4) * 1.5;
+          q.vy *= -0.3;
+          if (q.vy > -0.6) { q.cae = false; q.vy = 0; }
+        }
+      }
+      // resorte: se hunde al recibir a alguien y vuelve temblando
+      for (let i = 0; i < 3; i++) { q.vh += (-q.hunde * 260 - q.vh * 9) * (dt / 3); q.hunde += q.vh * (dt / 3); }
+    }
+    for (const g of this.gente) {
+      g.golpe *= 0.45;
+      if (g.k < 1) {
+        g.k += dt / g.dura;
+        if (g.k >= 1) {
+          g.k = 1;
+          g.en = g.a;
+          g.golpe = 1;
+          g.vuelta = 0;
+          this.letras[g.en].vh = 2.4 + g.alto;
+          this.chispear(this.centro(g.en), this.cima(g.en));
+          g.espera = Math.random() < 0.3 ? 0.35 + Math.random() * 0.5 : 0.05;
+        }
+      } else if ((g.espera -= dt) <= 0) {
+        // A una letra vecina si está libre; si no, rebota en la suya.
+        const tomadas = new Set(this.gente.filter((o) => o !== g).map((o) => o.a));
+        const libres = this.letras.map((_, i) => i).filter((i) => i !== g.en && !tomadas.has(i) && Math.abs(i - g.en) <= 3);
+        // Dos vecinos también pueden cambiar de sitio cruzándose en el aire.
+        const vecino = this.gente.find((o) => o !== g && o.k >= 1 && Math.abs(o.en - g.en) === 1 && o.visto && g.visto);
+        g.a = libres.length ? libres[Math.floor(Math.random() * libres.length)] : g.en;
+        g.alto = 0.75 + Math.random() * 0.55;
+        if (!libres.length && vecino && Math.random() < 0.55) {
+          [g.a, vecino.a] = [vecino.en, g.en];
+          vecino.k = 0; vecino.alto = 0.6; vecino.dura = 0.62; vecino.dir = Math.sign(vecino.a - vecino.en);
+          g.alto = 1.35;
+        }
+        g.k = 0;
+        g.dura = 0.5 + g.alto * 0.22;
+        if (g.a !== g.en) g.dir = Math.sign(g.a - g.en);
+        g.gira = g.visto && g.alto > 1.12;
+        g.visto = true;
+      }
+    }
+    for (const c of this.chispas) c.v -= dt * 3.4;
+    this.chispas = this.chispas.filter((c) => c.v > 0);
+  }
+
+  centro(i) { return this.x0 + (i * 112 + 50) * this.e; }
+  cima(i) { const q = this.letras[i]; return this.piso - 140 * this.e * (1 - q.hunde * 0.5) + Math.min(q.y, 0) * this.H; }
+
+  pintar(c) {
+    if (!this.gente) return;
+    const { W, H, e } = this, l = new Lapiz(c, this.hervor, PUNTO ? 1 : 1.1);
+    if (PUNTO) {
+      if (!this.fondo) {
+        this.fondo = nuevoLienzo(this.lienzo.width, this.lienzo.height);
+        const f = this.fondo.getContext('2d', { willReadFrequently: true });
+        f.scale(this.dpr, this.dpr);
+        this.sol = 0.5;
+        Escena.prototype.cieloRetro.call(this, f, new Lapiz(f, 0), W, H, H * 0.62);
+      }
+      c.drawImage(this.fondo, 0, 0, W, H);
+    } else {
+      // Estallido que gira detrás, recortado a mano.
+      const R = Math.hypot(W, H), cx = W / 2, cy = H * 0.62;
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * Math.PI * 2 + this.t * 0.16;
+        l.llenar([[cx, cy], [cx + Math.cos(a) * R, cy + Math.sin(a) * R], [cx + Math.cos(a + 0.21) * R, cy + Math.sin(a + 0.21) * R]], '#2b2420');
+      }
+    }
+    const colores = [CUERPO, NARANJA, HUESO, PUNTO ? AMARILLO : CUERPO, NARANJA];
+    this.letras.forEach((q, i) => {
+      const [forma, hueco] = LETRAS[q.l] ?? LETRAS.A;
+      c.save();
+      c.translate(this.centro(i), this.piso + Math.min(q.y, 0) * H);
+      c.rotate(q.giro + (q.cae ? q.y * 0.25 : Math.sin(this.t * 2.2 + i) * 0.012));
+      c.scale(e * (1 + q.hunde * 0.28), e * (1 - q.hunde * 0.5));
+      c.translate(-50, -140);
+      const g = new Lapiz(c, this.hervor, PUNTO ? 1.5 : 1.25, e);
+      if (!PUNTO) g.linea(forma, 19, '#fffaf0', { cerrado: true, recto: true });
+      else g.linea(forma, 13, TINTA, { cerrado: true, recto: true });
+      g.figura(forma, colores[i % 5], 8, { recto: true, s: 11 });
+      if (hueco) g.llenar(hueco, TINTA);
+      c.restore();
+    });
+    const tam = (e * 118) / 150;
+    const orden = [...this.gente].sort((a, b) => (b.k < 1) - (a.k < 1));
+    for (const g of orden.reverse()) {
+      if (!g.visto) continue;
+      const k = Math.min(g.k, 1), arco = 4 * k * (1 - k) * g.alto * Math.min(this.H * 0.2, 170 * e);
+      const entra = g.k < 1 && g.en === g.a && !g.llego;
+      const x = this.centro(g.en) + (this.centro(g.a) - this.centro(g.en)) * k;
+      let y = this.cima(g.en) + (this.cima(g.a) - this.cima(g.en)) * k - arco;
+      if (entra) y = this.cima(g.a) - (1 - k) * (1 - k) * H; // la primera vez caen del cielo
+      if (g.k >= 1) g.llego = true;
+      const aire = g.k < 1, golpe = g.golpe > 0.05 ? g.golpe : 0, sube = aire ? 1 - 2 * k : 0;
+      this.personaje(g.d, x, y + 5 * e, tam, g.dir, {
+        fase: this.t * 9, anda: 0, inclina: 0, mx: 0.35, my: -sube * 0.6, ala: aire ? 0.95 : 0.35 + Math.sin(this.t * 14 + g.a) * 0.3, risa: aire ? 1 : 0, parpadeo: 0, aire,
+      }, PUNTO ? 1 : tam < 0.5 ? 1.4 : 1.1, 1 + golpe * 0.28 - Math.abs(sube) * 0.07, 1 - golpe * 0.32 + Math.abs(sube) * 0.1, g.gira && aire ? k * Math.PI * 2 : 0);
+    }
+    for (const s of this.chispas) {
+      const r = (20 + (1 - s.v) * 46) * e * 1.2, r2 = r + 15 * e * s.v * 1.4;
+      l.linea([[s.x + Math.cos(s.a) * r, s.y + Math.sin(s.a) * r], [s.x + Math.cos(s.a) * r2, s.y + Math.sin(s.a) * r2]], 4.5, s.s % 2 ? AMARILLO : HUESO, { recto: true });
+    }
+  }
+}
+
 // ---------------------------------------------------------------- interfaz
 
 const camino = (p) => `M${p.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}Z`;
