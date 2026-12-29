@@ -443,3 +443,21 @@ def numero(valor, limite):
     if isinstance(valor, bool) or not isinstance(valor, (int, float)) or not math.isfinite(valor):
         return 0.0
     return max(-limite, min(limite, float(valor)))
+
+
+class Servidor:
+    def __init__(self, clave, direccion):
+        self.clave = clave
+        self.direccion = direccion
+        self.abiertos = set()
+        self.mouse = Mouse()
+        self.teclado = Teclado()
+        self.apagar = asyncio.Event()
+        self.pidiendo = False
+        self.captura = Captura()
+        self.canales = set()
+        self.vigia = Vigia()
+        self.tarea_vigia = None
+        self.skin = "retro"
+        if (DATOS / "skin.txt").exists():
+            self.poner_skin((DATOS / "skin.txt").read_text("ascii").strip())
