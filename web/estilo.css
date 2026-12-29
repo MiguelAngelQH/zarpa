@@ -360,6 +360,22 @@ h2 { font-size: 40px; line-height: 1; }
 .opcion[aria-pressed="true"] { --cara: var(--tres); }
 .conectado .situacion { --cara: var(--uno); }
 .panel .desfile { height: 118px; flex: none; border-bottom: 18px solid var(--uno); box-sizing: content-box; }
+/* Celulares autorizados */
+.hoja, .panel { scrollbar-color: var(--uno) transparent; scrollbar-width: thin; }
+.panel .hoja[data-tinta] { margin: auto; width: calc(100% - 60px); max-width: 560px; padding: 22px 26px; }
+.aparatos { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+.aparatos li { display: flex; align-items: center; gap: 14px; padding: 10px 12px; background: #fff8e6; border: 3px solid var(--tinta); }
+.aparatos li.activo { background: var(--uno); }
+.aparatos div { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.aparatos strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aparato-cara { flex: none; width: 40px; height: 40px; fill: #fff; stroke: var(--tinta); stroke-width: 2; }
+.aparato-cara circle { fill: var(--tinta); stroke: none; }
+.aparato-quitar { flex: none; min-width: 132px; padding: 9px 14px; font: inherit; color: var(--tinta); background: var(--dos); border: 3px solid var(--tinta); cursor: pointer; }
+.aparato-quitar:hover { background: #ff3b4e; }
+.aparato-quitar:disabled { opacity: .5; }
+.aparato-quitar.todos { width: 100%; margin-top: 12px; }
+.aparatos-nota, .sin-aparatos { margin: 14px 0 0; }
+
 /* Barra propia de la app de escritorio, en lugar del marco de Windows. */
 .marco, .marco-estirar { display: none; }
 .con-marco { padding-top: 52px; border: 3px solid var(--tinta); border-top: 0; }
@@ -379,7 +395,8 @@ h2 { font-size: 40px; line-height: 1; }
 .con-marco .tour { top: 52px; }
 
 @media (max-height: 740px) and (min-width: 900px) {
-  .guia h1 { font-size: 72px; }
+  .guia h1 { font-size: 60px; }
+  .guia h1 span { display: inline; }
   .guia ol { margin: 12px 0; }
   .opciones { gap: 14px 16px; margin-top: 16px; }
   .opcion { padding: 8px 12px; }

@@ -11,6 +11,7 @@
 <svg hidden>
   <symbol id="i-minimizar" viewBox="0 0 24 24"><path d="M4 18h16"/></symbol>
   <symbol id="i-agrandar" viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/></symbol>
+  <symbol id="i-celular" viewBox="0 0 24 24"><path d="M7 2h10v20H7zM11 18h2"/></symbol>
   <symbol id="i-cerrar" viewBox="0 0 24 24"><path d="M19 5 5 19M5 5l14 14"/></symbol>
 </svg>
 <header class="marco pywebview-drag-region" id="marco">
@@ -33,6 +34,7 @@
     </ol>
     <p class="situacion" data-tinta role="status"><span id="situacion-texto">Esperando al celular</span></p>
     <div class="opciones">
+      <button class="opcion" data-tinta id="ver-dispositivos"><span id="dispositivos-texto">Dispositivos</span></button>
       <button class="opcion" data-tinta id="admin" aria-pressed="false"><span id="admin-texto">Controlar todo</span></button>
       <button class="opcion" data-tinta id="arranque" aria-pressed="false"><span id="arranque-texto">Iniciar con Windows</span></button>
       <button class="opcion" data-tinta id="ver-guia">Ver guía</button>
@@ -41,6 +43,16 @@
   </div>
 </main>
 <div class="desfile" id="desfile"></div>
+<dialog class="hoja" data-tinta id="dispositivos" aria-labelledby="dispositivos-titulo">
+  <div class="hoja-titulo">
+    <h2 id="dispositivos-titulo">Dispositivos</h2>
+    <button class="marco-boton" data-tinta id="cerrar-dispositivos" aria-label="Cerrar"><svg class="icono" data-icono="i-cerrar" viewBox="0 0 24 24"></svg></button>
+  </div>
+  <p class="sin-aparatos" id="sin-aparatos">Todavía no hay ninguno. Escanea el código QR con tu celular.</p>
+  <ul class="aparatos" id="aparatos"></ul>
+  <button class="aparato-quitar todos" id="quitar-todos">Desconectar todos</button>
+  <p class="aparatos-nota">Al desconectar un celular, su llave deja de servir. Para volver a entrar tiene que escanear un código nuevo.</p>
+</dialog>
 <script type="module" src="panel.js"></script>
 </body>
 </html>
