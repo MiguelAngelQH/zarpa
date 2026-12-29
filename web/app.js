@@ -1,4 +1,5 @@
 import { crearDesfile, crearEscena, entintar, muestra, ponerSkin } from './animacion.js';
+import { abrirGuia } from './guia.js';
 import { Movimiento } from './movimiento.js';
 import { FUERZAS, vibrar as sentir } from './vibracion.js';
 
@@ -735,6 +736,34 @@ for (const grupo of todos('[data-skins]')) {
 }
 marcarSkin();
 
+// ---------------------------------------------------------------- bienvenida
+
+const PASOS = [
+  { titulo: 'Hola, soy tu mouse', texto: 'Desde ahora este celular maneja tu laptop. Te muestro todo en menos de un minuto.', logo: true },
+  { titulo: 'Gira y apunta', texto: 'Usa el celular como un control remoto: lo giras y el cursor lo sigue. Toca el texto bajo el dibujo para pausarlo.', demo: 'mover', gesto: 'girar' },
+  { titulo: 'Haz clic', texto: 'Abajo tienes el clic izquierdo, el derecho y la rueda al medio. Mantén el izquierdo y mueve el celular para arrastrar.', demo: 'clic', gesto: 'chocar' },
+  { titulo: 'Toca tu pantalla', texto: 'El botón del monitor muestra tu laptop en vivo. Un toque es clic, mantener es clic derecho, deslizar baja la página y dos dedos acercan.', demo: 'pantalla', gesto: 'saltar' },
+  { titulo: 'Escribe desde aquí', texto: 'El botón del teclado escribe en la laptop, con tildes y todo. También tiene Ctrl, Alt, Win y las flechas.', demo: 'teclado', gesto: 'girar' },
+  { titulo: 'Música y atajos', texto: 'En el botón del rayo están el volumen, la música, copiar y pegar, cambiar de ventana y pasar diapositivas.', demo: 'atajos', gesto: 'saltar' },
+  { titulo: 'Siente todo', texto: 'El celular vibra distinto con cada clic, ventana o aviso de tu laptop. La fuerza se cambia en Ajustes.', demo: 'vibra', gesto: 'chocar', vibra: 'aviso' },
+  { titulo: 'Es todo tuyo', texto: 'En Ajustes puedes cambiar la skin y la velocidad, desconectar el celular o repetir esta guía.', gesto: 'saltar', vibra: 'conecta' },
+];
+function mostrarGuia() {
+  const antes = pausado;
+  pausar(true); // que el cursor no se mueva mientras lees
+  abrirGuia(PASOS, {
+    alCambiar: (paso) => vibrar(paso.vibra ?? 'toque'),
+    alTerminar: () => {
+      pausar(antes);
+      try { localStorage.setItem('guia', 'vista'); } catch { /* modo privado */ }
+    },
+  });
+}
+$('ver-guia').addEventListener('click', () => { $('hoja').close(); mostrarGuia(); });
+function primeraVez() {
+  try { return !localStorage.getItem('guia'); } catch { return false; }
+}
+
 // ---------------------------------------------------------------- inicio
 
 async function mantenerEncendida() {
@@ -777,6 +806,7 @@ $('empezar').addEventListener('click', async () => {
   conectar();
   animarHeroe();
   pintarModo();
+  if (primeraVez()) mostrarGuia();
   if (!permitido || !(await movimiento.iniciar())) {
     if (ajustes.modo === 'movimiento') cambiarModo('tactil');
     avisar(permitido
