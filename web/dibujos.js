@@ -645,3 +645,81 @@ export class Desfile extends Lienzo {
     }
   }
 }
+
+// ---------------------------------------------------------------- interfaz
+
+const camino = (p) => `M${p.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}Z`;
+
+// Papel rasgado detrás de botones y paneles (solo se ve en el tema monstruos).
+function rasgar(w, h, s, orilla) {
+  const p = densificar([[orilla, orilla], [w - orilla, orilla], [w - orilla, h - orilla], [orilla, h - orilla]], true, true);
+  let largo = 0;
+  return p.map((q, i) => {
+    if (i) largo += Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]);
+    const d = (k) => ruido(largo / 23, s + k) * 1.7 + ruido(largo / 4.5, s + k + 3) * 1.5;
+    return [q[0] + d(1), q[1] + d(2)];
+  });
+}
+
+export function entintar() {
+  let semilla = 200;
+  const papeles = [];
+  for (const el of document.querySelectorAll('[data-tinta]')) {
+    const s = (semilla += 13);
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'papel');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.innerHTML = '<path class="orilla"/><path class="cara"/><path class="gasto"/>';
+    el.prepend(svg);
+    const trazar = () => {
+      const w = el.offsetWidth, h = el.offsetHeight;
+      if (!w || !h || PUNTO) return;
+      svg.children[0].setAttribute('d', camino(rasgar(w, h, s, 1)));
+      svg.children[1].setAttribute('d', camino(rasgar(w, h, s + 40, 4.5)));
+      // Desgaste de imprenta, más fuerte cerca de los bordes
+      let d = '';
+      for (let i = 0, n = Math.min(12 + (w * h) / 900, 90); i < n; i++) {
+        const a = azar(s + i) * w, borde = azar(s + i + 100) ** 5 * h * 0.5, y = i % 2 ? borde : h - borde, g = 0.4 + azar(s + i + 200) ** 2 * 2.2;
+        d += `M${a.toFixed(1)} ${y.toFixed(1)}l${(g * 1.5).toFixed(1)} ${(-g * 0.4).toFixed(1)}l${(g * 0.3).toFixed(1)} ${g.toFixed(1)}l${(-g).toFixed(1)} ${(g * 0.4).toFixed(1)}Z`;
+      }
+      svg.children[2].setAttribute('d', d);
+    };
+    new ResizeObserver(trazar).observe(el);
+    papeles.push(trazar);
+  }
+
+  // Íconos: en retro se pasan a píxeles; en monstruos, a pincel.
+  const iconos = [...document.querySelectorAll('svg[data-icono]')].map((svg) => {
+    const s = (semilla += 13);
+    return () => {
+      const trazos = [...document.querySelectorAll(`#${svg.dataset.icono} > *`)].flatMap((f) => {
+        const total = f.getTotalLength(), partes = [[]];
+        for (let i = 0, n = Math.ceil(total / 0.8); i <= n; i++) {
+          const q = f.getPointAtLength((total * i) / n), p = partes[partes.length - 1], u = p[p.length - 1];
+          if (u && Math.hypot(q.x - u[0], q.y - u[1]) > 1.8) partes.push([[q.x, q.y]]);
+          else p.push([q.x, q.y]);
+        }
+        return partes.filter((a) => a.length > 1);
+      });
+      if (PUNTO) {
+        const celdas = new Set(trazos.flat().map(([x, y]) => `M${Math.round((x - 1) / 2) * 2} ${Math.round((y - 1) / 2) * 2}h2v2h-2z`));
+        svg.innerHTML = `<path shape-rendering="crispEdges" d="${[...celdas].join('')}"/>`;
+      } else {
+        svg.innerHTML = trazos.map((a, k) => `<path d="${camino(pincelada(a, { w: 3.1, recto: true, amp: 0.4, romo: 0.8, semilla: s + k }))}"/>`).join('');
+      }
+    };
+  });
+
+  // Grano para gastar los títulos.
+  const g = document.createElement('canvas');
+  g.width = g.height = 220;
+  const c = g.getContext('2d');
+  c.fillRect(0, 0, 220, 220);
+  c.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 1100; i++) { const q = azar(i + 5) ** 4 * 2.5 + 0.35; c.beginPath(); c.ellipse(azar(i) * 220, azar(i + 700) * 220, q * 1.5, q * 0.7, azar(i + 90) * 3, 0, 7); c.fill(); }
+  document.documentElement.style.setProperty('--grano', `url(${g.toDataURL()})`);
+
+  const todo = () => [...papeles, ...iconos].forEach((f) => f());
+  lectores.add(todo);
+  todo();
+}
