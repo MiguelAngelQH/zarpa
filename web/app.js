@@ -121,6 +121,14 @@ function empujar(dx, dy) {
   ultimoEnvio = ahora;
 }
 
+// Al tocar un botón el celular siempre se sacude un poco. El cursor queda
+// anclado hasta que haya un movimiento claro, así el clic cae donde apuntas y
+// el arrastre sigue funcionando.
+const ancla = { activa: false, x: 0, y: 0, vence: Infinity };
+function anclar(vence = Infinity) { Object.assign(ancla, { activa: true, x: 0, y: 0, vence }); }
+
+const botones = new Map(); // dedo -> botón presionado
+
 let miraX = 0, miraY = 0;
 let tocandoHasta = 0; // mientras tocas la pantalla en vivo, el giro no estorba
 
