@@ -177,3 +177,59 @@ class Mouse:
             self.falta_y *= meta[1] == self.y
         if choca or abs(dx) + abs(dy) > 0.5:
             self.borde = choca
+
+    def _animar(self):
+        while True:
+            self.hay.wait()
+            previo = time.perf_counter()
+            while self.hay.is_set():
+                time.sleep(self.PASO)
+                ahora = time.perf_counter()
+                with self.candado:
+                    suave = min(max(self.ritmo * 0.55, 0.007), 0.06)
+                    parte = 1 - math.exp(-(ahora - previo) / suave)
+                    if abs(self.falta_x) + abs(self.falta_y) < 0.6:
+                        parte = 1
+                        self.hay.clear()
+                    dx, dy = self.falta_x * parte, self.falta_y * parte
+                    self.falta_x -= dx
+                    self.falta_y -= dy
+                    self._desplazar(dx, dy)
+                previo = ahora
+
+    def _llegar(self):
+        """Completa de inmediato lo que falte: un clic debe caer en su sitio."""
+        dx, dy = self.falta_x, self.falta_y
+        self.falta_x = self.falta_y = 0.0
+        self.hay.clear()
+        if dx or dy:
+            self._desplazar(dx, dy)
+
+    def mover(self, dx, dy):
+        ahora = time.monotonic()
+        with self.candado:
+            pausa = ahora - self.llegada
+            self.llegada = ahora
+            if pausa < 0.25:
+                self.ritmo += (pausa - self.ritmo) * 0.2
+            self.falta_x += dx
+            self.falta_y += dy
+            self.hay.set()
+
+    def ir(self, x, y, suave=False):
+        with self.candado:
+            actual = self.posicion()
+            if actual is None:
+                return
+            if actual != self.puesto:
+                self.x, self.y = actual
+                self.puesto = actual
+            self.falta_x, self.falta_y = x - self.x, y - self.y
+            if suave:
+                self.ritmo = 0.016
+                self.hay.set()
+            else:
+                self._llegar()
+
+    def centrar(self):
+        self.ir(user32.GetSystemMetrics(0) / 2, user32.GetSystemMetrics(1) / 2)
