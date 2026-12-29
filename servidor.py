@@ -472,6 +472,16 @@ class Servidor:
     async def _avisar(self, ws, suceso):
         await self._mandar(ws, {"t": "v", "e": suceso})
 
+    def _punto(self, d):
+        x, y = (min(max(numero(d.get(k), 1), 0), 1) for k in ("x", "y"))
+        return self.captura.punto(x, y)
+
+    async def _ofrecer_teclado(self, ws):
+        # Si donde tocó se puede escribir, el celular abre su teclado.
+        await asyncio.sleep(0.12)
+        if self.vigia._forma() == "texto":
+            await self._avisar(ws, "escribir")
+
     async def _abrir(self, request):
         """Acepta el WebSocket solo si viene de nuestra página y trae la clave."""
         origen = request.headers.get("Origin", "")
@@ -490,4 +500,79 @@ class Servidor:
             return None
         # Las conexiones ya cerradas se van soltando aquí.
         self.abiertos = {w for w in self.abiertos if not w.closed} | {ws}
+        return ws
+
+    async def control(self, request):
+        ws = await self._abrir(request)
+        if ws is None:
+            return web.Response(status=403)
+        presionados = set()
+        tareas = []
+        self.canales.add(ws)
+        if self.tarea_vigia is None or self.tarea_vigia.done():
+            self.tarea_vigia = asyncio.create_task(self.vigilar())
+        try:
+            await ws.send_json(
+                {"t": "hola", "nombre": socket.gethostname(), "alto": user32.GetSystemMetrics(1)}
+            )
+            self._oir_choques()
+            while True:
+                try:
+                    msg = await ws.receive(timeout=3)
+                except asyncio.TimeoutError:
+                    # El celular da señales cada segundo. Si calla, soltar los
+                    # clics para que no quede nada arrastrándose.
+                    for boton in presionados:
+                        self.mouse.boton(boton, False)
+                    presionados.clear()
+                    continue
+                if msg.type in (WSMsgType.CLOSE, WSMsgType.CLOSING, WSMsgType.CLOSED, WSMsgType.ERROR):
+                    break
+                if msg.type != WSMsgType.TEXT:
+                    continue
+                try:
+                    d = json.loads(msg.data)
+                    tipo = d.get("t")
+                except (ValueError, AttributeError):
+                    continue
+                if tipo == "e":
+                    await self._mandar(ws, {"t": "e"})
+                elif tipo == "m":
+                    self.mouse.mover(numero(d.get("x"), 4000), numero(d.get("y"), 4000))
+                elif tipo == "i":
+                    self.mouse.ir(*self._punto(d), suave=bool(d.get("s")))
+                elif tipo == "q" and d.get("b") in ("l", "r"):
+                    self.mouse.ir(*self._punto(d))
+                    self.mouse.boton(d["b"], True)
+                    self.mouse.boton(d["b"], False)
+                    if d["b"] == "l":
+                        tareas.append(asyncio.create_task(self._ofrecer_teclado(ws)))
+                        tareas = [x for x in tareas if not x.done()]
+                elif tipo == "x":
+                    self.teclado.escribir(
+                        str(d.get("s", ""))[:1000], int(max(numero(d.get("b"), 1000), 0))
+                    )
+                elif tipo == "k":
+                    mods = d.get("m")
+                    self.teclado.tecla(str(d.get("k")), mods if isinstance(mods, list) else ())
+                elif tipo == "b" and d.get("b") in ("l", "r"):
+                    boton, abajo = d["b"], bool(d.get("d"))
+                    if abajo == (boton in presionados):
+                        continue
+                    (presionados.add if abajo else presionados.discard)(boton)
+                    self.mouse.boton(boton, abajo)
+                elif tipo == "w":
+                    self.mouse.rueda(int(numero(d.get("d"), 2400)))
+                elif tipo == "c":
+                    self.mouse.centrar()
+                elif tipo == "z":
+                    await self.desvincular(ws)
+                    break
+                elif tipo == "s":
+                    self.poner_skin(d.get("s"))
+        finally:
+            # Si el celular se desconecta en pleno arrastre, no dejar el clic pegado.
+            for boton in presionados:
+                self.mouse.boton(boton, False)
+            self.canales.discard(ws)
         return ws
