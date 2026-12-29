@@ -379,3 +379,18 @@ def ip_local():
             return s.getsockname()[0]
         except OSError:
             return None
+
+
+def cargar_clave():
+    archivo = DATOS / "clave.txt"
+    if archivo.exists():
+        clave = archivo.read_text("ascii").strip()
+        if len(clave) >= 20:
+            return clave
+    return renovar_clave()
+
+
+def renovar_clave():
+    clave = secrets.token_urlsafe(18)
+    (DATOS / "clave.txt").write_text(clave, "ascii")
+    return clave
