@@ -19,17 +19,16 @@ const vibrar = (nombre) => sentir(nombre, ajustes.fuerza);
 ponerSkin(ajustes.tema);
 entintar();
 
-function leerClave() {
-  const enlace = new URLSearchParams(location.hash.slice(1)).get('k');
-  try {
-    if (enlace) localStorage.setItem('clave', enlace);
-    return enlace || localStorage.getItem('clave') || '';
-  } catch {
-    return enlace || '';
-  }
-}
-let clave = leerClave();
-addEventListener('hashchange', () => { clave = leerClave(); if (iniciado) conectar(); else pedirClave(); });
+// El código del QR sirve una vez: se cambia por una llave que es solo de este celular.
+const leerCodigo = () => new URLSearchParams(location.hash.slice(1)).get('k') || '';
+let codigo = leerCodigo();
+let llave = '';
+try { llave = localStorage.getItem('llave') || ''; localStorage.removeItem('clave'); } catch { /* modo privado */ }
+addEventListener('hashchange', () => { codigo = leerCodigo(); if (iniciado) conectar(); else pedirClave(); });
+
+// Con qué nombre aparece este celular en la computadora.
+let apodo = /iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Android/.test(navigator.userAgent) ? 'Android' : 'Navegador';
+navigator.userAgentData?.getHighEntropyValues?.(['model']).then((d) => { if (d.model) apodo = d.model; }).catch(() => {});
 
 // ---------------------------------------------------------------- conexión
 
@@ -55,13 +54,24 @@ function conectar() {
   if (!cuerpo.classList.contains('conectado')) estado('Conectando');
   const ws = new WebSocket(direccion('control'));
   canal = ws;
-  ws.onopen = () => ws.send(JSON.stringify({ k: clave }));
+  ws.onopen = () => ws.send(JSON.stringify({ d: llave, k: codigo, n: apodo }));
   ws.onmessage = (e) => {
     ultimaSenal = performance.now();
     const d = JSON.parse(e.data);
     if (d.t === 'v') reaccionar(d.e);
-    if (d.t === 'adios') olvidar('Celular desvinculado. Para volver a entrar, escanea el código QR de la computadora.');
+    if (d.t === 'llave') {
+      llave = d.d;
+      try { localStorage.setItem('llave', llave); } catch { /* modo privado: dura hasta cerrar la página */ }
+    }
+    if (d.t === 'adios') {
+      olvidar(d.por === 'computadora'
+        ? 'Desconectaron este celular desde la computadora. Para volver a entrar, escanea el código QR.'
+        : 'Celular desvinculado. Para volver a entrar, escanea el código QR de la computadora.');
+      return;
+    }
     if (d.t !== 'hola') return;
+    codigo = '';
+    if (location.hash) history.replaceState(null, '', location.pathname);
     $('nombre').textContent = d.nombre;
     altoLaptop = d.alto || altoLaptop;
     if (!cuerpo.classList.contains('conectado')) vibrar('conecta');
@@ -73,7 +83,9 @@ function conectar() {
   ws.onclose = (e) => {
     soltarTodo();
     if (e.code === 4001) {
-      estado('Vuelve a escanear el código QR de la computadora');
+      olvidar(llave
+        ? 'Este celular ya no tiene permiso. Para volver a entrar, escanea el código QR de la computadora.'
+        : 'Ese código QR venció o ya se usó. Escanea el que aparece ahora en la computadora.');
       return;
     }
     if (cuerpo.classList.contains('conectado')) vibrar('desconecta');
@@ -404,7 +416,7 @@ function abrirPantalla() {
   ws.binaryType = 'arraybuffer';
   video = ws;
   let recibidos = 0, puesto = 0;
-  ws.onopen = () => { ws.send(JSON.stringify({ k: clave })); ws.send(ajustes.calidad); };
+  ws.onopen = () => { ws.send(JSON.stringify({ d: llave })); ws.send(ajustes.calidad); };
   ws.onmessage = async (e) => {
     const vista = new DataView(e.data);
     cursor = [vista.getFloat32(0, true), vista.getFloat32(4, true)];
@@ -691,9 +703,12 @@ $('nitida').addEventListener('change', (e) => {
   if (video?.readyState === WebSocket.OPEN) video.send(ajustes.calidad);
 });
 
-// Desconectar: la computadora cambia la clave y este celular olvida la suya.
+// Desconectar: la computadora anula la llave de este celular y él la olvida.
+let yendose = false;
 function olvidar(texto) {
-  try { localStorage.removeItem('clave'); sessionStorage.setItem('despedida', texto); } catch { /* modo privado */ }
+  if (yendose) return; // vale el primer motivo
+  yendose = true;
+  try { localStorage.removeItem('llave'); sessionStorage.setItem('despedida', texto); } catch { /* modo privado */ }
   history.replaceState(null, '', location.pathname);
   location.reload();
 }
@@ -709,7 +724,7 @@ $('desconectar').addEventListener('click', () => {
   $('desconectar-texto').textContent = 'Desconectando';
   enviar({ t: 'z' });
   // Sin respuesta de la computadora solo se puede olvidar la clave aquí.
-  setTimeout(() => olvidar('Este celular olvidó la clave, pero la computadora no respondió. El código QR anterior todavía sirve.'), 2500);
+  setTimeout(() => olvidar('Este celular se desvinculó, pero la computadora no respondió. Sácalo también desde Dispositivos en la computadora.'), 2500);
 });
 
 // Selector de skin: aparece al abrir la app y también en Ajustes.
@@ -817,10 +832,10 @@ $('empezar').addEventListener('click', async () => {
 
 const introInicial = $('intro').textContent;
 function pedirClave() {
-  $('empezar').disabled = !clave;
+  $('empezar').disabled = !(codigo || llave);
   let despedida = '';
   try { despedida = sessionStorage.getItem('despedida') || ''; sessionStorage.removeItem('despedida'); } catch { /* modo privado */ }
-  $('intro').textContent = clave ? introInicial : despedida || 'Falta la clave. Escanea el código QR que aparece en la computadora.';
+  $('intro').textContent = codigo || llave ? introInicial : despedida || 'Falta el código. Escanea el código QR que aparece en la computadora.';
 }
 pedirClave();
 pintarModo();
