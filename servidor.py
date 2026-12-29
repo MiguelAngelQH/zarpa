@@ -325,3 +325,44 @@ class Captura:
         """De una fracción de la imagen a píxeles de la laptop."""
         m = self.monitor
         return m["left"] + x * (m["width"] - 1), m["top"] + y * (m["height"] - 1)
+
+    def _tomar(self, calidad, anterior):
+        if self.mss is None:
+            self.mss = mss.MSS()
+        pos = Mouse.posicion() or (0, 0)
+        monitores = self.mss.monitors[1:]
+        monitor = next(
+            (
+                m
+                for m in monitores
+                if m["left"] <= pos[0] < m["left"] + m["width"]
+                and m["top"] <= pos[1] < m["top"] + m["height"]
+            ),
+            monitores[0],
+        )
+        self.monitor = monitor
+        toma = self.mss.grab(monitor)
+        crudo = bytes(toma.bgra)
+        clave = (calidad, monitor["left"], monitor["top"], crudo)
+        if clave == anterior:
+            return b"", clave  # nada cambió
+        ancho, jpeg = self.CALIDADES[calidad]
+        imagen = Image.frombytes("RGB", toma.size, crudo, "raw", "BGRX")
+        if imagen.width > ancho:
+            alto = round(imagen.height * ancho / imagen.width)
+            imagen = imagen.resize((ancho, alto), Image.Resampling.BILINEAR)
+        salida = io.BytesIO()
+        imagen.save(salida, "JPEG", quality=jpeg)
+        return self.cursor() + salida.getvalue(), clave
+
+    def _tomar_seguro(self, calidad, anterior):
+        try:
+            return self._tomar(calidad, anterior)
+        except Exception:
+            # Pasa con la laptop bloqueada o con un aviso de administrador.
+            self.mss = None
+            return None, None
+
+    async def tomar(self, calidad, anterior):
+        bucle = asyncio.get_running_loop()
+        return await bucle.run_in_executor(self.hilo, self._tomar_seguro, calidad, anterior)
