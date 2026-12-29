@@ -1,5 +1,5 @@
 ; Instalador de Zarpa. Primero se arma la app con zarpa.spec y luego: ISCC escritorio\zarpa.iss
-#define Version "1.0.0"
+#define Version "1.1.0"
 
 [Setup]
 AppId={{7C1B7B1E-52C8-4E0B-9A53-2F0E6B7D41AF}
