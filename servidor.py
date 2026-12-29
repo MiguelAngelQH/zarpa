@@ -233,3 +233,13 @@ class Mouse:
 
     def centrar(self):
         self.ir(user32.GetSystemMetrics(0) / 2, user32.GetSystemMetrics(1) / 2)
+
+    def boton(self, cual, abajo):
+        if user32.GetSystemMetrics(23):  # botones intercambiados (zurdos)
+            cual = "r" if cual == "l" else "l"
+        with self.candado:
+            self._llegar()
+            self._enviar(BOTONES[cual][0 if abajo else 1])
+
+    def rueda(self, cantidad):
+        self._enviar(RUEDA, datos=cantidad)
