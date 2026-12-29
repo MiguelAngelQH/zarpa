@@ -381,6 +381,22 @@ function pintarPantalla(t) {
   pincel.restore();
 }
 
+// Si Android borra el lienzo o la imagen por falta de memoria, se rehacen con el
+// último cuadro recibido. La laptop no manda otro mientras nada cambie.
+let ultimaImagen = null;
+async function rehacerImagen() {
+  const imagen = ultimaImagen;
+  if (!imagen) return;
+  try {
+    const nuevo = await createImageBitmap(imagen);
+    if (imagen !== ultimaImagen) { nuevo.close(); return; }
+    cuadro?.close();
+    cuadro = nuevo;
+    dibujar();
+  } catch { /* llegará otro cuadro */ }
+}
+lienzo.addEventListener('contextrestored', rehacerImagen);
+
 function abrirPantalla() {
   cerrarPantalla();
   const ws = new WebSocket(direccion('pantalla'));
