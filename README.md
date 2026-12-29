@@ -56,7 +56,8 @@ Funciona en Windows 10 y 11 de 64 bits. En el celular solo hace falta un navegad
 | Ver la computadora | Botón del monitor. La lupa acerca y el otro botón amplía |
 | Escribir | Botón del teclado |
 | Cambiar skin, velocidad o vibración | Ajustes |
-| Dejar de usar un celular | Ajustes, Desconectar |
+| Ver qué celulares pueden entrar | Dispositivos, en la app de la computadora |
+| Sacar un celular | Dispositivos, Desconectar. O en el mismo celular: Ajustes, Desconectar |
 
 Cerrar la ventana en la computadora no corta el control: Zarpa queda junto al reloj. Para apagarla, clic derecho en su ícono y **Apagar y salir**.
 
@@ -68,8 +69,19 @@ Cerrar la ventana en la computadora no corta el control: Zarpa queda junto al re
 
 - Todo ocurre dentro de tu red local. No hay cuentas, servidores externos ni estadísticas.
 - La conexión va cifrada y el firewall solo acepta equipos de tu misma red.
-- El código QR contiene la clave de acceso. Quien lo tenga y esté en tu red puede controlar la computadora, así que no lo compartas.
-- **Desconectar** cambia la clave: los códigos y enlaces anteriores dejan de servir.
+- **Cada código QR sirve una sola vez** y vence a los diez minutos. Una foto vieja del código no abre nada.
+- **Cada celular tiene su propia llave.** La computadora guarda solo una huella de ella, y te avisa cuando entra un celular nuevo.
+- **Dispositivos** muestra quién puede entrar. Al desconectar uno se corta en el momento y su llave deja de servir; los demás siguen igual.
+- Quien falla varias veces seguidas queda bloqueado un rato.
+- El panel de la computadora no se abre desde el celular ni desde otras páginas web.
+
+El certificado lo crea tu propia computadora, por eso el navegador avisa la primera vez. Acéptalo solo en tu red, justo después de escanear el código. Si el aviso vuelve a salir sin que hayas cambiado de red ni reinstalado Zarpa, no lo aceptes.
+
+Las pruebas de seguridad están en `pruebas/` y se corren con `python -m unittest discover pruebas`.
+
+<p align="center">
+  <img src="docs/dispositivos.png" width="760" alt="Lista de celulares conectados, con un botón para desconectar cada uno">
+</p>
 
 ## Si algo falla
 
