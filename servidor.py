@@ -799,3 +799,114 @@ def archivo(nombre):
         return web.FileResponse(WEB / nombre)
 
     return servir
+
+
+def errores(bucle, contexto):
+    # Que un celular se vaya de golpe es normal: no llenar la ventana de avisos.
+    if not isinstance(contexto.get("exception"), ConnectionError):
+        bucle.default_exception_handler(contexto)
+
+
+def mensaje(texto):
+    if sys.stderr is not None and sys.stderr.isatty():
+        print(texto)
+    else:
+        user32.MessageBoxW(None, texto, "Control de la laptop", 0x40)
+
+
+def ya_encendido():
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{PUERTO_PANEL}/estado", timeout=2) as r:
+            return b"conectados" in r.read()
+    except OSError:
+        return False
+
+
+async def principal(opciones):
+    """Mantiene la app encendida. Si cambia la red, vuelve a abrirse en la nueva."""
+    asyncio.get_running_loop().set_exception_handler(errores)
+    abrir = not opciones.sin_panel
+    while True:
+        ip = "127.0.0.1" if opciones.prueba else (opciones.ip or ip_local())
+        if not ip:
+            if abrir:
+                mensaje("No encuentro conexión de red. Conecta la laptop al WiFi e inténtalo de nuevo.")
+                return
+            await asyncio.sleep(5)
+            continue
+        if await servir(opciones, ip, abrir):
+            return
+        abrir = False
+
+
+async def servir(opciones, ip, abrir):
+    """Devuelve True si hay que apagar, False si cambió la red."""
+    clave = cargar_clave()
+    esquema = "http" if opciones.prueba else "https"
+    servidor = Servidor(clave, f"{esquema}://{ip}:{PUERTO}/")
+
+    contexto = None
+    if not opciones.prueba:
+        contexto = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        contexto.load_cert_chain(*cargar_certificado(ip))
+
+    control = web.Application()
+    control.on_response_prepare.append(cabeceras)
+    control.add_routes(
+        [
+            web.get("/", archivo("index.html")),
+            web.get("/app.js", archivo("app.js")),
+            web.get("/movimiento.js", archivo("movimiento.js")),
+            web.get("/vibracion.js", archivo("vibracion.js")),
+            *[web.get(f"/{n}", archivo(n)) for n in ("dibujos.js", "animacion.js", "pintor.js")],
+            web.static("/fuente", WEB / "fuente"),
+            web.get("/estilo.css", archivo("estilo.css")),
+            web.get("/control", servidor.control),
+            web.get("/pantalla", servidor.pantalla),
+        ]
+    )
+    panel = web.Application(middlewares=[solo_laptop])
+    panel.on_response_prepare.append(cabeceras)
+    panel.add_routes(
+        [
+            web.get("/", servidor.panel),
+            web.get("/panel.js", archivo("panel.js")),
+            *[web.get(f"/{n}", archivo(n)) for n in ("dibujos.js", "animacion.js", "pintor.js")],
+            web.static("/fuente", WEB / "fuente"),
+            web.get("/estilo.css", archivo("estilo.css")),
+            web.get("/qr.svg", servidor.qr),
+            web.get("/estado", servidor.estado),
+            web.post("/arranque", servidor.cambiar_arranque),
+            web.post("/apagar", servidor.apagar_todo),
+            web.post("/admin", servidor.ser_admin),
+        ]
+    )
+
+    corredores = [web.AppRunner(a, access_log=None, shutdown_timeout=1) for a in (control, panel)]
+    for corredor in corredores:
+        await corredor.setup()
+    try:
+        await web.TCPSite(corredores[0], ip, PUERTO, ssl_context=contexto).start()
+        await web.TCPSite(corredores[1], "127.0.0.1", PUERTO_PANEL).start()
+    except OSError as error:
+        for corredor in corredores:
+            await corredor.cleanup()
+        mensaje(f"No se pudo encender el control porque el puerto está ocupado.\n\n{error}")
+        return True
+
+    direccion = f"http://127.0.0.1:{PUERTO_PANEL}/"
+    print(f"Control encendido. Panel: {direccion}", flush=True)
+    if abrir:
+        webbrowser.open(direccion)
+    try:
+        while True:
+            try:
+                await asyncio.wait_for(servidor.apagar.wait(), 5)
+                return True
+            except asyncio.TimeoutError:
+                nueva = ip_local()
+                if not (opciones.prueba or opciones.ip) and nueva and nueva != ip:
+                    return False
+    finally:
+        for corredor in corredores:
+            await corredor.cleanup()
