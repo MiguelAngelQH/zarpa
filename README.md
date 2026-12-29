@@ -25,3 +25,15 @@ Después basta con abrir `iniciar.bat`. Queda funcionando sin ventana. Para apag
 - **Vibración (Android):** cada cosa se siente distinta: los dos clics, el arrastre, la rueda, chocar con el borde, pasar sobre un enlace y abrir, cerrar, cambiar, maximizar o minimizar ventanas. Se regula en Ajustes.
 - **Desconectar:** en Ajustes, al final. Desvincula el celular y cambia la clave: los enlaces y códigos QR anteriores dejan de servir, también en otros celulares.
 - **Ajustes:** velocidad del cursor, vibración, nitidez y skin.
+
+## Si algo falla
+
+- **El enlace no abre:** revisa que ambos estén en el mismo WiFi y que ejecutaste `permitir-red.bat`. Las redes de invitados suelen impedir que los equipos se vean entre sí.
+- **Cambiaste de WiFi:** la app se pasa sola a la nueva red. Recarga la página de la laptop y escanea el nuevo código.
+- **El cursor no se mueve en ciertas ventanas:** son programas abiertos como administrador. En la página del QR toca Controlar todo y acepta el aviso de Windows. Dura hasta que apagues la app. Los avisos de permiso de Windows y la pantalla de bloqueo solo se manejan desde la laptop.
+- **No vibra:** revisa que la vibración táctil esté activada en Android y que no tengas el ahorro de batería encendido.
+- **La IP detectada no es la del WiFi (por ejemplo, con una VPN):** `iniciar.bat --ip 192.168.1.50`, con la IP correcta.
+
+## Seguridad
+
+El código QR contiene la clave de acceso: quien lo tenga y esté en tu red puede controlar la laptop. Con Controlar todo activo, ese control incluye los programas de administrador. Para cambiar la clave, usa Desconectar en el celular, o borra `datos/clave.txt` y vuelve a iniciar.
