@@ -366,3 +366,16 @@ class Captura:
     async def tomar(self, calidad, anterior):
         bucle = asyncio.get_running_loop()
         return await bucle.run_in_executor(self.hilo, self._tomar_seguro, calidad, anterior)
+
+
+# ---------------------------------------------------------------- red y claves
+
+
+def ip_local():
+    """IP por la que la laptop sale a la red. No envía ningún paquete."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        try:
+            s.connect(("192.0.2.1", 9))
+            return s.getsockname()[0]
+        except OSError:
+            return None
