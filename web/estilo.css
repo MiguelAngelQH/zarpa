@@ -198,6 +198,14 @@ body:not(.ampliado) .solo-ampliado { display: none; }
 
 .desconectar { width: calc(100% - 6px); min-height: 54px; margin-top: 18px; display: flex; align-items: center; justify-content: center; gap: 10px; --cara: var(--dos); }
 
+/* ---------- atajos ---------- */
+.hoja { overflow-y: auto; }
+#atajos h3 { margin: 12px 0 8px; font: inherit; }
+.grilla { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.grilla button { min-height: 62px; padding: 7px 4px 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: #fff8e6; border: 3px solid var(--tinta); line-height: 1; }
+.grilla button:active { background: var(--uno); }
+[data-tema="monstruos"] .grilla button { font-size: 14px; }
+
 /* ---------- bienvenida ---------- */
 h1 { font-size: clamp(52px, 19.6vw, 100px); line-height: .84; }
 h1 span { display: block; }

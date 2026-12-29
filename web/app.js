@@ -658,3 +658,11 @@ function alPulsar(b, accion, repite) {
   for (const fin of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(fin, parar);
 }
 for (const b of todos('[data-tecla]')) alPulsar(b, () => pulsar(b.dataset.tecla), false);
+
+// ---------------------------------------------------------------- atajos
+
+for (const b of todos('[data-atajo]')) {
+  const partes = b.dataset.atajo.split('+'), tecla = partes.pop();
+  alPulsar(b, () => (tecla === 'centrar' ? enviar({ t: 'c' }) : enviar({ t: 'k', k: tecla, m: partes })), tecla.startsWith('vol'));
+}
+for (const b of todos('[data-atajos]')) b.addEventListener('click', () => { vibrar('toque'); $('atajos').showModal(); });

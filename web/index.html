@@ -20,6 +20,23 @@
   <symbol id="i-teclado" viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="M6 8h.8M10 8h.8M14 8h.8M18 8h.8M8 12h.8M12 12h.8M16 12h.8M7 16h10"/></symbol>
   <symbol id="i-rayo" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
   <symbol id="i-mover" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M12 2 9 5M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3"/></symbol>
+  <symbol id="i-copiar" viewBox="0 0 24 24"><rect width="13" height="13" x="9" y="9" rx="2"/><path d="M5 15H3V3h12v2"/></symbol>
+  <symbol id="i-pegar" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2"/><path d="M16 4h3v18H5V4h3M9 12h6M9 16h6"/></symbol>
+  <symbol id="i-cortar" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.8 14.8 20 20M8.1 8.1 12 12"/></symbol>
+  <symbol id="i-deshacer" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a5 5 0 0 1 0 11h-3"/></symbol>
+  <symbol id="i-todo" viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><rect width="8" height="8" x="8" y="8"/></symbol>
+  <symbol id="i-ventanas" viewBox="0 0 24 24"><rect width="14" height="12" x="2" y="3"/><path d="M8 19h14V9M2 7h14"/></symbol>
+  <symbol id="i-cuadros" viewBox="0 0 24 24"><rect width="7" height="7" x="3" y="3"/><rect width="7" height="7" x="14" y="3"/><rect width="7" height="7" x="3" y="14"/><rect width="7" height="7" x="14" y="14"/></symbol>
+  <symbol id="i-recorte" viewBox="0 0 24 24"><path d="M6 2v16h16M2 6h16v16"/></symbol>
+  <symbol id="i-volmas" viewBox="0 0 24 24"><path d="M10 5 6 9H2v6h4l4 4zM15 12h6M18 9v6"/></symbol>
+  <symbol id="i-volmenos" viewBox="0 0 24 24"><path d="M10 5 6 9H2v6h4l4 4zM15 12h6"/></symbol>
+  <symbol id="i-silencio" viewBox="0 0 24 24"><path d="M10 5 6 9H2v6h4l4 4zM16 9l6 6M22 9l-6 6"/></symbol>
+  <symbol id="i-anterior" viewBox="0 0 24 24"><path d="M19 20 9 12l10-8zM5 19V5"/></symbol>
+  <symbol id="i-siguiente" viewBox="0 0 24 24"><path d="m5 4 10 8-10 8zM19 5v14"/></symbol>
+  <symbol id="i-reproducir" viewBox="0 0 24 24"><path d="m4 4 9 8-9 8zM17 5v14M21 5v14"/></symbol>
+  <symbol id="i-atras" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></symbol>
+  <symbol id="i-adelante" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+  <symbol id="i-presentar" viewBox="0 0 24 24"><path d="M2 3h20M4 3v12h16V3M8 21l4-5 4 5M10 7l4 2-4 2z"/></symbol>
   <symbol id="i-cerrar" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
 </svg>
 
@@ -82,6 +99,46 @@
   <div class="teclas"><button data-tecla="esc">Esc</button><button data-tecla="tab">Tab</button><button data-mod="ctrl" aria-pressed="false">Ctrl</button><button data-mod="alt" aria-pressed="false">Alt</button><button data-mod="shift" aria-pressed="false">Shift</button><button data-mod="win" aria-pressed="false">Win</button><button data-tecla="izquierda" aria-label="Izquierda"><svg class="icono" data-icono="i-atras" viewBox="0 0 24 24"></svg></button><button data-tecla="arriba" aria-label="Arriba"><svg class="icono arriba" data-icono="i-adelante" viewBox="0 0 24 24"></svg></button><button data-tecla="abajo" aria-label="Abajo"><svg class="icono abajo" data-icono="i-adelante" viewBox="0 0 24 24"></svg></button><button data-tecla="derecha" aria-label="Derecha"><svg class="icono" data-icono="i-adelante" viewBox="0 0 24 24"></svg></button><button data-tecla="supr">Supr</button><button data-tecla="inicio">Inicio</button><button data-tecla="fin">Fin</button><button data-tecla="repag">RePág</button><button data-tecla="avpag">AvPág</button><button data-tecla="f5">F5</button><button data-tecla="f11">F11</button></div>
   <div class="renglon"><textarea id="campo" rows="1" aria-label="Lo que escribas aparece en la laptop" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="enter"></textarea><span class="pista">Escribe y sale en la laptop</span><button id="listo">Listo</button></div>
 </section>
+
+<dialog id="atajos" class="hoja" data-tinta>
+  <div class="hoja-titulo"><h2>Atajos</h2><button class="redondo" data-tinta data-cerrar aria-label="Cerrar atajos"><svg class="icono" data-icono="i-cerrar" viewBox="0 0 24 24"></svg></button></div>
+  <h3>Música y video</h3>
+  <div class="grilla">
+    <button data-atajo="volmenos"><svg class="icono" data-icono="i-volmenos" viewBox="0 0 24 24"></svg><span>Bajar</span></button>
+    <button data-atajo="silencio"><svg class="icono" data-icono="i-silencio" viewBox="0 0 24 24"></svg><span>Silencio</span></button>
+    <button data-atajo="volmas"><svg class="icono" data-icono="i-volmas" viewBox="0 0 24 24"></svg><span>Subir</span></button>
+    <button data-atajo="anterior"><svg class="icono" data-icono="i-anterior" viewBox="0 0 24 24"></svg><span>Anterior</span></button>
+    <button data-atajo="reproducir"><svg class="icono" data-icono="i-reproducir" viewBox="0 0 24 24"></svg><span>Pausa</span></button>
+    <button data-atajo="siguiente"><svg class="icono" data-icono="i-siguiente" viewBox="0 0 24 24"></svg><span>Siguiente</span></button>
+  </div>
+  <h3>Edición</h3>
+  <div class="grilla">
+    <button data-atajo="ctrl+c"><svg class="icono" data-icono="i-copiar" viewBox="0 0 24 24"></svg><span>Copiar</span></button>
+    <button data-atajo="ctrl+v"><svg class="icono" data-icono="i-pegar" viewBox="0 0 24 24"></svg><span>Pegar</span></button>
+    <button data-atajo="ctrl+x"><svg class="icono" data-icono="i-cortar" viewBox="0 0 24 24"></svg><span>Cortar</span></button>
+    <button data-atajo="ctrl+z"><svg class="icono" data-icono="i-deshacer" viewBox="0 0 24 24"></svg><span>Deshacer</span></button>
+    <button data-atajo="ctrl+a"><svg class="icono" data-icono="i-todo" viewBox="0 0 24 24"></svg><span>Todo</span></button>
+    <button data-atajo="win+shift+s"><svg class="icono" data-icono="i-recorte" viewBox="0 0 24 24"></svg><span>Recorte</span></button>
+  </div>
+  <h3>Ventanas</h3>
+  <div class="grilla">
+    <button data-atajo="alt+tab"><svg class="icono" data-icono="i-ventanas" viewBox="0 0 24 24"></svg><span>Cambiar</span></button>
+    <button data-atajo="win+tab"><svg class="icono" data-icono="i-cuadros" viewBox="0 0 24 24"></svg><span>Ver todas</span></button>
+    <button data-atajo="win+d"><svg class="icono" data-icono="i-monitor" viewBox="0 0 24 24"></svg><span>Escritorio</span></button>
+    <button data-atajo="centrar"><svg class="icono" data-icono="i-centrar" viewBox="0 0 24 24"></svg><span>Centrar</span></button>
+    <button data-atajo="alt+izquierda"><svg class="icono" data-icono="i-atras" viewBox="0 0 24 24"></svg><span>Atrás</span></button>
+    <button data-atajo="alt+f4"><svg class="icono" data-icono="i-cerrar" viewBox="0 0 24 24"></svg><span>Cerrar</span></button>
+  </div>
+  <h3>Presentación</h3>
+  <div class="grilla">
+    <button data-atajo="izquierda"><svg class="icono" data-icono="i-atras" viewBox="0 0 24 24"></svg><span>Anterior</span></button>
+    <button data-atajo="f5"><svg class="icono" data-icono="i-presentar" viewBox="0 0 24 24"></svg><span>Iniciar</span></button>
+    <button data-atajo="derecha"><svg class="icono" data-icono="i-adelante" viewBox="0 0 24 24"></svg><span>Siguiente</span></button>
+  </div>
+</dialog>
+
+<p id="aviso" class="aviso" data-tinta role="alert"><span></span></p>
+
 
 <script type="module" src="app.js"></script>
 </body>
