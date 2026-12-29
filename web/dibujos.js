@@ -111,3 +111,56 @@ function pincelada(puntos, { w = 4, cerrado = false, recto = false, amp = 0.9, s
   });
   return izq.concat(der.reverse());
 }
+
+class Lapiz {
+  constructor(ctx, hervor, grosor = 1, escala = 1) { Object.assign(this, { ctx, hervor, grosor, n: 0, malla: Math.min(4 / escala, 11) }); }
+
+  llenar(p, color) {
+    const c = this.ctx;
+    c.fillStyle = color;
+    c.beginPath();
+    p.forEach((q, i) => (i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])));
+    c.fill();
+  }
+  linea(p, w = 4, color = TINTA, op = {}) {
+    this.llenar(pincelada(p, { w: w * this.grosor * 1.25, semilla: ++this.n, hervor: this.hervor, malla: this.malla, ...op }), color);
+  }
+  mancha(p, color, dx = 2.2, dy = -1.6, recto = false) {
+    const q = temblar(densificar(p, true, recto, this.malla), ++this.n, this.hervor, 1.1);
+    this.llenar(q.map(([x, y]) => [x + dx, y + dy]), color);
+  }
+  // Color con sombra abajo y brillo arriba, recortados a la forma.
+  volumen(p, color, s = 7, recto = false) {
+    const c = this.ctx, q = temblar(densificar(p, true, recto, this.malla), ++this.n, this.hervor, 1.1);
+    c.save();
+    this.llenar(q, mezclar(color, TINTA, 0.38));
+    c.clip();
+    this.llenar(q.map(([x, y]) => [x - s * 0.7, y - s]), color);
+    c.restore();
+  }
+  figura(p, color, w = 4, op = {}) {
+    if (op.dx === undefined && !op.plano) this.volumen(p, color, op.s ?? w * 1.2, op.recto);
+    else this.mancha(p, color, op.dx, op.dy, op.recto);
+    this.linea(p, w, TINTA, { cerrado: true, ...op });
+  }
+  // Extremidad: tinta gruesa por debajo y color encima.
+  pata(p, color, w = 6) {
+    const s = this.n + 1;
+    this.linea(p, w + 6 / this.grosor ** 0.3, TINTA, { semilla: s });
+    this.linea(p, w * 0.8, color, { semilla: s });
+  }
+  girado(x, y, a, f) {
+    const c = this.ctx;
+    c.save(); c.translate(x, y); c.rotate(a); f(); c.restore();
+  }
+}
+
+const aro = (x, y, rx, ry = rx, n = 8, giro = 0.3) =>
+  Array.from({ length: n }, (_, i) => { const a = giro + (i / n) * Math.PI * 2; return [x + Math.cos(a) * rx, y + Math.sin(a) * ry]; });
+
+function rodilla(a, b, l) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.min(Math.hypot(dx, dy), l * 2 - 0.5);
+  const h = Math.sqrt(l * l - (d * d) / 4), L = Math.hypot(dx, dy) || 1;
+  return [(a[0] + b[0]) / 2 - (dy / L) * h, (a[1] + b[1]) / 2 + (dx / L) * h * 0.4];
+}
+const paso = (f, zancada, alto) => [Math.cos(f) * zancada, -Math.max(0, -Math.sin(f)) * alto];
