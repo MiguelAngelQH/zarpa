@@ -155,3 +155,18 @@ const movimiento = new Movimiento((gx, gy) => {
   empujar(dx, dy);
   texturaDeArrastre(dx, dy);
 });
+
+const heroe = crearEscena($('escena'));
+const desfile = crearDesfile($('desfile'), 4);
+let heroeQuieto = false;
+function animarHeroe() {
+  miraX *= 0.88;
+  miraY *= 0.88;
+  const d = Math.hypot(miraX, miraY);
+  if (d > 0.1 || !heroeQuieto) {
+    const f = 1 / Math.max(d, 62);
+    heroe.hacer('mirar', miraX * f, miraY * f);
+    heroeQuieto = d <= 0.1;
+  }
+  requestAnimationFrame(animarHeroe);
+}
