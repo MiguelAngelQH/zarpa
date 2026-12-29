@@ -259,3 +259,29 @@ function lanzarRueda() {
   });
   for (const fin of ['pointerup', 'pointercancel']) rueda.addEventListener(fin, () => { if (y !== null) lanzarRueda(); y = null; });
 }
+
+// ---------------------------------------------------------------- visor
+
+function pintarModo() {
+  const tactil = ajustes.modo === 'tactil', quieto = pausado || tactil;
+  cuerpo.classList.toggle('tactil', tactil);
+  cuerpo.classList.toggle('moviendo', !quieto);
+  marcar(todos('[data-modo]'), (b) => b.dataset.modo === ajustes.modo);
+  $('mover').setAttribute('aria-pressed', !quieto);
+  heroe.hacer('dormir', pausado && !tactil);
+  $('pausa').textContent = tactil
+    ? 'Un dedo mueve, dos desplazan. Dos toques juntos: clic derecho.'
+    : pausado ? 'En pausa. Toca aquí para seguir.' : 'Mueve el celular. Toca aquí para pausar.';
+}
+function pausar(si) { pausado = si; pintarModo(); }
+function cambiarModo(modo) {
+  ajustes.modo = modo;
+  guardar();
+  pausar(false);
+}
+for (const b of todos('[data-modo]')) b.addEventListener('click', () => cambiarModo(b.dataset.modo));
+$('pausa').addEventListener('click', () => {
+  if (ajustes.modo === 'tactil') return;
+  pausar(!pausado);
+  vibrar('toque');
+});
