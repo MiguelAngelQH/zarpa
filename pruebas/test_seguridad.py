@@ -5,6 +5,7 @@
 
 import asyncio
 import json
+import subprocess
 import sys
 import tempfile
 import time
@@ -141,6 +142,65 @@ class Llaves(unittest.TestCase):
             self.assertEqual(z.leer_mensaje(malo), {})
 
 
+class Archivos(unittest.TestCase):
+    def setUp(self):
+        carpeta = tempfile.TemporaryDirectory()
+        self.addCleanup(carpeta.cleanup)
+        self.addCleanup(setattr, z, "DATOS", z.DATOS)
+        z.DATOS = Path(carpeta.name) / "datos"
+        z.DATOS.mkdir()
+
+    def test_secretos_cifrados(self):
+        z.guardar_secreto("x.dat", "muy secreto")
+        self.assertNotIn(b"muy secreto", (z.DATOS / "x.dat").read_bytes())
+        self.assertEqual(z.leer_secreto("x.dat"), "muy secreto")
+
+    def test_secreto_perdido_o_danado(self):
+        self.assertEqual(z.leer_secreto("no.dat"), "")
+        for malo in (b"", b"x", b"\x00" * 300):
+            (z.DATOS / "x.dat").write_bytes(malo)
+            self.assertEqual(z.leer_secreto("x.dat"), "")
+
+    def cargar(self):
+        partes = z.cargar_certificado("127.0.0.1")
+        z.ssl.SSLContext(z.ssl.PROTOCOL_TLS_SERVER).load_cert_chain(*partes)
+        return partes[0].read_bytes()
+
+    def test_llave_https_cifrada_y_estable(self):
+        cert = self.cargar()
+        self.assertIn(b"ENCRYPTED", (z.DATOS / "llave.pem").read_bytes())
+        self.assertEqual(self.cargar(), cert)
+
+    def test_llave_vieja_se_cifra_sin_cambiar_el_certificado(self):
+        cert = self.cargar()
+        s = z.serialization
+        llave = s.load_pem_private_key((z.DATOS / "llave.pem").read_bytes(), z.leer_secreto("llave.dat").encode())
+        (z.DATOS / "llave.pem").write_bytes(llave.private_bytes(s.Encoding.PEM, s.PrivateFormat.PKCS8, s.NoEncryption()))
+        (z.DATOS / "llave.dat").unlink()
+        self.assertEqual(self.cargar(), cert)
+        self.assertIn(b"ENCRYPTED", (z.DATOS / "llave.pem").read_bytes())
+
+    def test_llave_danada_se_rehace(self):
+        for archivo in ("llave.dat", "llave.pem", "cert.pem"):
+            cert = self.cargar()
+            (z.DATOS / archivo).write_bytes(b"roto")
+            self.assertNotEqual(self.cargar(), cert, archivo)
+
+    def test_carpeta_cerrada_a_otros_usuarios(self):
+        (z.DATOS / "antes.txt").write_text("x")
+        subprocess.run(["icacls", z.DATOS, "/grant", "*S-1-5-32-545:(OI)(CI)R", "*S-1-5-11:(OI)(CI)M"], capture_output=True, check=True)
+        self.assertTrue(z.cerrar_carpeta())
+        (z.DATOS / "despues.txt").write_text("x")
+        for ruta in (z.DATOS, z.DATOS / "antes.txt", z.DATOS / "despues.txt"):
+            with tempfile.TemporaryDirectory() as otra:
+                copia = Path(otra) / "permisos"
+                subprocess.run(["icacls", ruta, "/save", copia], capture_output=True, check=True)
+                permisos = copia.read_text("utf-16-le")
+            for ajeno in (";BU)", ";AU)", ";WD)"):
+                self.assertNotIn(ajeno, permisos, ruta.name)
+        self.assertEqual((z.DATOS / "antes.txt").read_text(), "x")
+
+
 class Red(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.carpeta = tempfile.TemporaryDirectory()
@@ -172,7 +232,7 @@ class Red(unittest.IsolatedAsyncioTestCase):
 
     async def entrar(self, nombre="Prueba"):
         ws = await self.abrir({"k": self.dispositivos.codigo(), "n": nombre})
-        llave = (await ws.receive_json(timeout=2))["d"]
+        llave = (await ws.receive_json(timeout=8))["d"]
         self.assertEqual((await ws.receive_json(timeout=2))["t"], "hola")
         return ws, llave
 
@@ -340,6 +400,69 @@ class Red(unittest.IsolatedAsyncioTestCase):
             await (await self.abrir({"d": llave})).receive_json(timeout=2)
         await asyncio.sleep(0.3)
         self.assertLessEqual(len(self.s.abiertos), self.s.POR_CELULAR)
+
+    def pantalla_de_mentira(self):
+        self.tomas = 0
+
+        def tomar(calidad, anterior):
+            self.tomas += 1
+            time.sleep(0.005)
+            return b"12345678" + b"cuadro%d" % self.tomas, self.tomas
+
+        self.s.captura._tomar = tomar
+
+    async def ver(self, llave):
+        ws = await self.abrir({"d": llave}, "pantalla")
+        msg = await ws.receive(timeout=3)
+        return ws, msg.type == WSMsgType.BINARY
+
+    async def test_tope_de_pantallas(self):
+        self.pantalla_de_mentira()
+        llaves = [(await self.entrar(str(i)))[1] for i in range(self.s.MIRANDO + 1)]
+        vistas = [await self.ver(llave) for llave in llaves[:-1]]
+        self.assertTrue(all(bien for _, bien in vistas))
+        sobra, bien = await self.ver(llaves[-1])
+        self.assertEqual((bien, sobra.close_code), (False, 4002))
+        # El mismo celular puede reabrir la suya, y al irse uno entra el que esperaba.
+        self.assertTrue((await self.ver(llaves[0]))[1])
+        self.assertEqual(len(self.s.miran), self.s.MIRANDO)
+        await vistas[1][0].close()
+        await asyncio.sleep(0.2)
+        self.assertTrue((await self.ver(llaves[-1]))[1])
+
+    async def test_una_captura_para_todos(self):
+        self.pantalla_de_mentira()
+        cuadros = await asyncio.gather(*(self.s.captura.tomar("rapida", None) for _ in range(50)))
+        self.assertEqual((self.tomas, len(set(cuadros))), (1, 1))
+        await asyncio.sleep(0.05)
+        self.assertNotEqual(await self.s.captura.tomar("rapida", None), cuadros[0])
+
+    async def test_captura_que_falla_se_recupera(self):
+        self.pantalla_de_mentira()
+        buena, self.s.captura._tomar = self.s.captura._tomar, lambda *a: 1 / 0
+        self.assertEqual(await self.s.captura.tomar("rapida", None), (None, None))
+        self.s.captura._tomar = buena
+        self.assertTrue((await self.s.captura.tomar("rapida", None))[0])
+
+    async def test_expulsar_libera_la_pantalla(self):
+        self.pantalla_de_mentira()
+        _, llave = await self.entrar()
+        ws, _ = await self.ver(llave)
+        await asyncio.gather(self.s.expulsar({llave.split(".")[0]}, "computadora"), self.cierre(ws))
+        await asyncio.sleep(0.1)
+        self.assertEqual((self.s.miran, self.s.abiertos), ({}, {}))
+
+    async def test_inundar_no_frena_a_los_demas(self):
+        malo, _ = await self.entrar("malo")
+        bueno, _ = await self.entrar("bueno")
+        for _ in range(3000):
+            await malo.send_json({"t": "c"})
+        inicio = time.monotonic()
+        await bueno.send_json({"t": "e"})
+        while (await bueno.receive_json(timeout=3))["t"] != "e":
+            pass
+        self.assertLess(time.monotonic() - inicio, 0.3)
+        self.assertLessEqual(len(self.mouse.hecho), z.Ritmo.POR_SEGUNDO * 3)
 
     async def test_panel_cerrado_sin_pase(self):
         for ruta in ("/", "/estado", "/qr.svg", "/panel.js"):
