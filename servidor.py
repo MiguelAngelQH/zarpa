@@ -1,9 +1,9 @@
-"""Zarpa: controla la laptop desde el celular.
+"""Zarpa: controla la computadora desde el celular.
 
 Sirve dos cosas:
   * El control, por HTTPS en la red WiFi (el celular exige HTTPS para dar acceso
     a los sensores de movimiento).
-  * Un panel con el código QR, solo visible desde la propia laptop.
+  * Un panel con el código QR, solo visible desde la propia computadora.
 """
 
 import argparse
@@ -128,7 +128,7 @@ class CURSORINFO(ctypes.Structure):
 
 
 class Vigia:
-    """Detecta qué pasa en la laptop para que el celular lo haga sentir.
+    """Detecta qué pasa en la computadora para que el celular lo haga sentir.
 
     Solo salen nombres de sucesos ("abre", "enlace"...), nunca títulos ni contenido.
     """
@@ -431,7 +431,7 @@ class Captura:
         )
 
     def punto(self, x, y):
-        """De una fracción de la imagen a píxeles de la laptop."""
+        """De una fracción de la imagen a píxeles de la computadora."""
         m = self.monitor
         return m["left"] + x * (m["width"] - 1), m["top"] + y * (m["height"] - 1)
 
@@ -468,7 +468,7 @@ class Captura:
         try:
             return self._tomar(calidad, anterior)
         except Exception:
-            # Pasa con la laptop bloqueada o con un aviso de administrador.
+            # Pasa con la computadora bloqueada o con un aviso de administrador.
             self.mss = None
             return None, None
 
@@ -481,7 +481,7 @@ class Captura:
 
 
 def ip_local():
-    """IP por la que la laptop sale a la red. No envía ningún paquete."""
+    """IP por la que la computadora sale a la red. No envía ningún paquete."""
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         try:
             s.connect(("192.0.2.1", 9))
@@ -520,7 +520,7 @@ def cargar_certificado(ip):
             pass
 
     llave = ec.generate_private_key(ec.SECP256R1())
-    nombre = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Control de laptop")])
+    nombre = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Control de computadora")])
     cert = (
         x509.CertificateBuilder()
         .subject_name(nombre)
@@ -807,7 +807,7 @@ class Servidor:
             await asyncio.gather(*tareas, return_exceptions=True)
         return ws
 
-    # ---- panel de la laptop
+    # ---- panel de la computadora
 
     async def panel(self, request):
         return web.FileResponse(WEB / "panel.html")
@@ -868,7 +868,7 @@ async def solo_laptop(request, handler):
     # El panel muestra la clave: se ignora cualquier nombre de host que no sea local.
     if request.host.rsplit(":", 1)[0] not in ("127.0.0.1", "localhost"):
         raise web.HTTPForbidden()
-    # Otra página abierta en la laptop no puede mandar esta cabecera.
+    # Otra página abierta en la computadora no puede mandar esta cabecera.
     if request.method == "POST" and request.headers.get("X-Panel") != "1":
         raise web.HTTPForbidden()
     return await handler(request)
@@ -922,7 +922,7 @@ async def principal(opciones):
         ip = "127.0.0.1" if opciones.prueba else (opciones.ip or ip_local())
         if not ip:
             if abrir:
-                mensaje("No encuentro conexión de red. Conecta la laptop al WiFi e inténtalo de nuevo.")
+                mensaje("No encuentro conexión de red. Conecta la computadora al WiFi e inténtalo de nuevo.")
                 return
             await asyncio.sleep(5)
             continue
@@ -1052,10 +1052,10 @@ def preparar():
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Zarpa: controla la laptop desde el celular")
-    parser.add_argument("--ip", help="IP de la laptop, si la detectada no es la correcta")
+    parser = argparse.ArgumentParser(description="Zarpa: controla la computadora desde el celular")
+    parser.add_argument("--ip", help="IP de la computadora, si la detectada no es la correcta")
     parser.add_argument("--sin-panel", action="store_true", help="no abrir el panel en el navegador")
-    parser.add_argument("--prueba", action="store_true", help="solo en esta laptop y sin HTTPS")
+    parser.add_argument("--prueba", action="store_true", help="solo en esta computadora y sin HTTPS")
     parser.add_argument("--relevo", action="store_true", help=argparse.SUPPRESS)
     parser.set_defaults(al_encender=None, al_mostrar=None)
     argumentos = parser.parse_args()

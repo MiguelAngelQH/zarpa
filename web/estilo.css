@@ -342,7 +342,7 @@ h2 { font-size: 40px; line-height: 1; }
 .campo input[type="checkbox"]:checked { background-color: var(--uno); background-position: 31px 50%; }
 .extremos { display: flex; justify-content: space-between; }
 
-/* ---------- panel de la laptop ---------- */
+/* ---------- panel de la computadora ---------- */
 .panel { display: flex; flex-direction: column; overflow: auto; user-select: text; -webkit-user-select: text; --t: 24px; }
 [data-tema="monstruos"] .panel { --t: 17px; }
 .panel main { flex: 1 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 32px 70px; padding: 28px 40px 10px; }

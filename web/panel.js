@@ -13,13 +13,13 @@ let conVentana = false;
 let guiaVista = false;
 
 const PASOS = [
-  { titulo: 'Tu celular manda', texto: 'Voy a convertir tu celular en el control de esta laptop. Sin cables y sin instalar nada en el celular.', logo: true },
+  { titulo: 'Tu celular manda', texto: 'Voy a convertir tu celular en el control de esta computadora. Sin cables y sin instalar nada en el celular.', logo: true },
   { titulo: 'Escanea el código', texto: 'Con el celular en el mismo WiFi, abre la cámara, apunta al código QR y toca el enlace.', demo: 'qr', gesto: 'girar' },
-  { titulo: 'Chrome va a dudar', texto: 'Dirá que la conexión no es privada, porque el certificado lo creó tu propia laptop. Toca Configuración avanzada y luego Continuar.', demo: 'aviso', gesto: 'chocar' },
+  { titulo: 'Chrome va a dudar', texto: 'Dirá que la conexión no es privada, porque el certificado lo creó tu propia computadora. Toca Configuración avanzada y luego Continuar.', demo: 'aviso', gesto: 'chocar' },
   { titulo: 'Muévelo', texto: 'Toca Empezar en el celular y gíralo. El cursor lo sigue, y el celular te enseña el resto.', demo: 'mover' },
   { titulo: 'Controla todo', texto: 'Este botón le da permiso de administrador, para manejar también el Administrador de tareas y los instaladores. Windows te preguntará primero.', demo: 'todo', gesto: 'girar' },
   { titulo: 'Siempre cerca', texto: 'Si cierras la ventana, sigo encendido junto al reloj. Para apagarme, haz clic derecho en mi ícono.', demo: 'reloj', ventana: true },
-  { titulo: 'Todo listo', texto: 'No compartas el código QR: quien lo tenga y esté en tu WiFi puede manejar esta laptop.' },
+  { titulo: 'Todo listo', texto: 'No compartas el código QR: quien lo tenga y esté en tu WiFi puede manejar esta computadora.' },
 ];
 function mostrarGuia() {
   abrirGuia(PASOS.filter((p) => !p.ventana || conVentana), { alTerminar: () => pedir('guia') });
@@ -58,7 +58,7 @@ revisar();
 
 const pedir = (ruta) => fetch(ruta, { method: 'POST', headers: { 'X-Panel': '1' } });
 $('arranque').addEventListener('click', async () => mostrar(await (await pedir('arranque')).json()));
-// Windows pregunta en la laptop; al aceptar, la app se reinicia con permisos.
+// Windows pregunta en la computadora; al aceptar, la app se reinicia con permisos.
 $('admin').addEventListener('click', async () => {
   if (pidiendo || $('admin').getAttribute('aria-pressed') === 'true') return;
   pidiendo = true;

@@ -60,7 +60,7 @@ function conectar() {
     ultimaSenal = performance.now();
     const d = JSON.parse(e.data);
     if (d.t === 'v') reaccionar(d.e);
-    if (d.t === 'adios') olvidar('Celular desvinculado. Para volver a entrar, escanea el código QR de la laptop.');
+    if (d.t === 'adios') olvidar('Celular desvinculado. Para volver a entrar, escanea el código QR de la computadora.');
     if (d.t !== 'hola') return;
     $('nombre').textContent = d.nombre;
     altoLaptop = d.alto || altoLaptop;
@@ -73,11 +73,11 @@ function conectar() {
   ws.onclose = (e) => {
     soltarTodo();
     if (e.code === 4001) {
-      estado('Vuelve a escanear el código QR de la laptop');
+      estado('Vuelve a escanear el código QR de la computadora');
       return;
     }
     if (cuerpo.classList.contains('conectado')) vibrar('desconecta');
-    estado(intentos > 4 ? 'Revisa que la app siga abierta en la laptop' : 'Reconectando');
+    estado(intentos > 4 ? 'Revisa que la app siga abierta en la computadora' : 'Reconectando');
     reintento = setTimeout(conectar, Math.min(250 * 1.6 ** intentos++, 3000));
   };
 }
@@ -95,7 +95,7 @@ setInterval(() => {
   else enviar({ t: 'e' });
 }, 1000);
 
-// Lo que pasa en la laptop se siente en la mano y lo actúan los monstruitos.
+// Lo que pasa en la computadora se siente en la mano y lo actúan los monstruitos.
 function reaccionar(suceso) {
   if (suceso === 'escribir') { if (verPantalla) abrirTeclado(); return; }
   vibrar(suceso);
@@ -287,7 +287,7 @@ $('pausa').addEventListener('click', () => {
   vibrar('toque');
 });
 
-// En modo táctil el visor es el panel de una laptop. En modo movimiento, tocarlo
+// En modo táctil el visor es el panel de una computadora. En modo movimiento, tocarlo
 // solo hace saltar al monstruito: así no se pausa sin querer al agarrar el celular.
 {
   const visor = $('escena'), dedos = new Map();
@@ -330,7 +330,7 @@ $('pausa').addEventListener('click', () => {
   visor.addEventListener('pointercancel', fin);
 }
 
-// ---------------------------------------------------------------- pantalla de la laptop
+// ---------------------------------------------------------------- pantalla de la computadora
 
 const lienzo = $('lienzo');
 const pincel = lienzo.getContext('2d');
@@ -338,7 +338,7 @@ const flecha = new Path2D('M0 0 L0 17 L4 13.2 L6.6 19.2 L9.3 18 L6.8 12.2 L12.2 
 let video = null;
 let cuadro = null;
 let cursor = [0.5, 0.5];
-let centro = [0.5, 0.5]; // punto de la laptop que queda al medio al acercar
+let centro = [0.5, 0.5]; // punto de la computadora que queda al medio al acercar
 let zoom = 1;
 let lugar = { x: 0, y: 0, w: 1, h: 1 }; // dónde quedó la imagen, en px del celular
 let onda = null;
@@ -383,7 +383,7 @@ function pintarPantalla(t) {
 }
 
 // Si Android borra el lienzo o la imagen por falta de memoria, se rehacen con el
-// último cuadro recibido. La laptop no manda otro mientras nada cambie.
+// último cuadro recibido. La computadora no manda otro mientras nada cambie.
 let ultimaImagen = null;
 async function rehacerImagen() {
   const imagen = ultimaImagen;
@@ -512,7 +512,7 @@ $('zoom').addEventListener('click', () => acercar(zoom < 1.5 ? 2 : zoom < 2.5 ? 
       botones.set('pantalla', 'l');
       vibrar('izquierdo');
     }
-    // La página de la laptop queda pegada al dedo.
+    // La página de la computadora queda pegada al dedo.
     if (modo === 'desliza') arrastrarRueda((dy / lugar.h) * altoLaptop * 1.2);
     else if (modo === 'arrastre') {
       enviar({ t: 'i', s: 1, ...aLaptop(e.clientX, e.clientY) });
@@ -691,7 +691,7 @@ $('nitida').addEventListener('change', (e) => {
   if (video?.readyState === WebSocket.OPEN) video.send(ajustes.calidad);
 });
 
-// Desconectar: la laptop cambia la clave y este celular olvida la suya.
+// Desconectar: la computadora cambia la clave y este celular olvida la suya.
 function olvidar(texto) {
   try { localStorage.removeItem('clave'); sessionStorage.setItem('despedida', texto); } catch { /* modo privado */ }
   history.replaceState(null, '', location.pathname);
@@ -708,8 +708,8 @@ $('desconectar').addEventListener('click', () => {
   clearTimeout(seguro);
   $('desconectar-texto').textContent = 'Desconectando';
   enviar({ t: 'z' });
-  // Sin respuesta de la laptop solo se puede olvidar la clave aquí.
-  setTimeout(() => olvidar('Este celular olvidó la clave, pero la laptop no respondió. El código QR anterior todavía sirve.'), 2500);
+  // Sin respuesta de la computadora solo se puede olvidar la clave aquí.
+  setTimeout(() => olvidar('Este celular olvidó la clave, pero la computadora no respondió. El código QR anterior todavía sirve.'), 2500);
 });
 
 // Selector de skin: aparece al abrir la app y también en Ajustes.
@@ -739,13 +739,13 @@ marcarSkin();
 // ---------------------------------------------------------------- bienvenida
 
 const PASOS = [
-  { titulo: 'Hola, soy tu mouse', texto: 'Desde ahora este celular maneja tu laptop. Te muestro todo en menos de un minuto.', logo: true },
+  { titulo: 'Hola, soy tu mouse', texto: 'Desde ahora este celular maneja tu computadora. Te muestro todo en menos de un minuto.', logo: true },
   { titulo: 'Gira y apunta', texto: 'Usa el celular como un control remoto: lo giras y el cursor lo sigue. Toca el texto bajo el dibujo para pausarlo.', demo: 'mover', gesto: 'girar' },
   { titulo: 'Haz clic', texto: 'Abajo tienes el clic izquierdo, el derecho y la rueda al medio. Mantén el izquierdo y mueve el celular para arrastrar.', demo: 'clic', gesto: 'chocar' },
-  { titulo: 'Toca tu pantalla', texto: 'El botón del monitor muestra tu laptop en vivo. Un toque es clic, mantener es clic derecho, deslizar baja la página y dos dedos acercan.', demo: 'pantalla', gesto: 'saltar' },
-  { titulo: 'Escribe desde aquí', texto: 'El botón del teclado escribe en la laptop, con tildes y todo. También tiene Ctrl, Alt, Win y las flechas.', demo: 'teclado', gesto: 'girar' },
+  { titulo: 'Toca tu pantalla', texto: 'El botón del monitor muestra tu computadora en vivo. Un toque es clic, mantener es clic derecho, deslizar baja la página y dos dedos acercan.', demo: 'pantalla', gesto: 'saltar' },
+  { titulo: 'Escribe desde aquí', texto: 'El botón del teclado escribe en la computadora, con tildes y todo. También tiene Ctrl, Alt, Win y las flechas.', demo: 'teclado', gesto: 'girar' },
   { titulo: 'Música y atajos', texto: 'En el botón del rayo están el volumen, la música, copiar y pegar, cambiar de ventana y pasar diapositivas.', demo: 'atajos', gesto: 'saltar' },
-  { titulo: 'Siente todo', texto: 'El celular vibra distinto con cada clic, ventana o aviso de tu laptop. La fuerza se cambia en Ajustes.', demo: 'vibra', gesto: 'chocar', vibra: 'aviso' },
+  { titulo: 'Siente todo', texto: 'El celular vibra distinto con cada clic, ventana o aviso de tu computadora. La fuerza se cambia en Ajustes.', demo: 'vibra', gesto: 'chocar', vibra: 'aviso' },
   { titulo: 'Es todo tuyo', texto: 'En Ajustes puedes cambiar la skin y la velocidad, desconectar el celular o repetir esta guía.', gesto: 'saltar', vibra: 'conecta' },
 ];
 function mostrarGuia() {
@@ -820,7 +820,7 @@ function pedirClave() {
   $('empezar').disabled = !clave;
   let despedida = '';
   try { despedida = sessionStorage.getItem('despedida') || ''; sessionStorage.removeItem('despedida'); } catch { /* modo privado */ }
-  $('intro').textContent = clave ? introInicial : despedida || 'Falta la clave. Escanea el código QR que aparece en la laptop.';
+  $('intro').textContent = clave ? introInicial : despedida || 'Falta la clave. Escanea el código QR que aparece en la computadora.';
 }
 pedirClave();
 pintarModo();

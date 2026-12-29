@@ -18,7 +18,7 @@ const PATRONES = {
   enlace: [1, [10]],
   texto: [1, [7, 26, 7]],
   espera: [1, [16, 60, 16, 60, 16]],
-  // Ventanas de la laptop
+  // Ventanas de la computadora
   menu: [2, [11, 22, 11]],
   cambio: [2, [18, 34, 10]],
   abre: [3, [10, 28, 18, 28, 38]],

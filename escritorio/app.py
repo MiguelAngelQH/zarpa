@@ -21,7 +21,7 @@ NOMBRE = "Zarpa"
 RECURSOS = Path(getattr(sys, "_MEIPASS", AQUI))
 ESPERA = """<body style="margin:0;height:100vh;display:grid;place-items:center;text-align:center;
 background:#15120f;color:#f5ead0;font:20px Segoe UI"><p>Conectando con tu red WiFi.<br>
-Si tarda, revisa que la laptop esté conectada.<br><br>
+Si tarda, revisa que la computadora esté conectada.<br><br>
 <button onclick="pywebview.api.cerrar()" style="font:inherit;padding:8px 20px;border:0;
 background:#ff6b1a;cursor:pointer">Cerrar</button></p>"""
 

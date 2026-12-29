@@ -1,5 +1,5 @@
 @echo off
-rem Permite que el celular llegue a la laptop: solo puerto 8443 y solo desde la red local.
+rem Permite que el celular llegue a la computadora: solo puerto 8443 y solo desde la red local.
 net session >nul 2>&1
 if errorlevel 1 (
   powershell -NoProfile -Command "Start-Process -FilePath '%~f0' -Verb RunAs"
