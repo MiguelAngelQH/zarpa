@@ -609,3 +609,52 @@ function medirTeclado() {
 }
 navigator.virtualKeyboard?.addEventListener('geometrychange', medirTeclado);
 window.visualViewport?.addEventListener('resize', medirTeclado);
+
+function soltarMods() { mods.clear(); marcar(todos('[data-mod]'), () => false); }
+function pulsar(tecla) {
+  enviar({ t: 'k', k: tecla, m: [...mods] });
+  if (mods.size) soltarMods();
+}
+
+campo.addEventListener('input', (e) => {
+  const ahora = campo.value;
+  let i = 0;
+  while (i < ahora.length && i < antes.length && ahora[i] === antes[i]) i++;
+  const borrar = [...antes.slice(i)].length, texto = ahora.slice(i).replaceAll('\u200b', '');
+  antes = ahora;
+  if (mods.size && /^[a-z0-9]$/i.test(texto)) { // Ctrl + letra, Win + letra...
+    pulsar(texto.toLowerCase());
+    limpiarCampo();
+    return;
+  }
+  if (borrar || texto) enviar({ t: 'x', b: borrar, s: texto });
+  cuerpo.classList.toggle('escrito', ahora.replaceAll('\u200b', '') !== '');
+  if (texto.includes('\n') || (!e.isComposing && (ahora.length < RELLENO.length || ahora.length > 400))) limpiarCampo();
+});
+// Mover el punto de escritura dentro del campo desordenaría el texto.
+campo.addEventListener('pointerup', () => { const n = campo.value.length; campo.setSelectionRange(n, n); });
+
+for (const b of todos('[data-teclado]')) b.addEventListener('click', () => {
+  vibrar('toque');
+  if (cuerpo.classList.contains('escribiendo')) cerrarTeclado(); else abrirTeclado();
+});
+$('listo').addEventListener('click', cerrarTeclado);
+$('escritura').addEventListener('mousedown', (e) => { if (e.target !== campo) e.preventDefault(); }); // no perder el foco
+for (const b of todos('[data-mod]')) b.addEventListener('click', () => {
+  const m = b.dataset.mod;
+  if (!mods.delete(m)) mods.add(m);
+  b.setAttribute('aria-pressed', mods.has(m));
+  vibrar('toque');
+});
+
+// Botones que repiten mientras se mantienen apretados (flechas, volumen...).
+function alPulsar(b, accion, repite) {
+  let espera = 0, repeticion = 0;
+  const parar = () => { clearTimeout(espera); clearInterval(repeticion); };
+  b.addEventListener('click', (e) => { if (e.detail === 0 || !repite) hacer(); });
+  const hacer = () => { vibrar('toque'); accion(); };
+  if (!repite) return;
+  b.addEventListener('pointerdown', () => { hacer(); espera = setTimeout(() => { repeticion = setInterval(hacer, 90); }, 380); });
+  for (const fin of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(fin, parar);
+}
+for (const b of todos('[data-tecla]')) alPulsar(b, () => pulsar(b.dataset.tecla), false);
