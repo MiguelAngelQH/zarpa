@@ -42,7 +42,7 @@ class Dibujo {
       this.lienzo.addEventListener('contextrestored', () => this.hacer('redibujar'));
       pintor.postMessage({ crear: tipo, id: this.id, medida, args });
     } else {
-      this.obra = new (tipo === 'escena' ? local.Escena : local.Desfile)(this.lienzo, medida, ...args);
+      this.obra = new { escena: local.Escena, desfile: local.Desfile, logo: local.Logo }[tipo](this.lienzo, medida, ...args);
     }
     this.vista = new ResizeObserver(() => this.hacer('ajustar', this.medir()));
     this.vista.observe(this.lienzo);
@@ -72,4 +72,5 @@ class Dibujo {
 
 export const crearEscena = (lugar, opciones = {}) => new Dibujo('escena', 'paisaje', lugar, opciones);
 export const crearDesfile = (lugar, cantidad, opciones = {}) => new Dibujo('desfile', 'tira', lugar, cantidad, opciones);
+export const crearLogo = (lugar) => new Dibujo('logo', 'paisaje', lugar);
 export { entintar, muestra } from './dibujos.js';

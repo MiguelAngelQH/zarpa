@@ -1,9 +1,9 @@
 // Hilo aparte donde se pintan los dibujos, para que nunca frenen al cursor.
 // Se pinta en un lienzo propio y se manda cada cuadro ya terminado: mostrar
 // directo el lienzo de este hilo deja cuadros en blanco en algunos Android.
-import { Desfile, Escena, ponerTema, quieto } from './dibujos.js';
+import { Desfile, Escena, Logo, ponerTema, quieto } from './dibujos.js';
 
-const TIPOS = { escena: Escena, desfile: Desfile };
+const TIPOS = { escena: Escena, desfile: Desfile, logo: Logo };
 const dibujos = new Map();
 
 function crear({ id, crear: tipo, medida, args }) {
