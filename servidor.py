@@ -147,3 +147,33 @@ class Mouse:
         if not user32.GetCursorPos(ctypes.byref(p)):
             return None
         return p.x, p.y
+
+    def _desplazar(self, dx, dy):
+        actual = self.posicion()
+        if actual is None:
+            return
+        # Se conserva la fracción de píxel, salvo que alguien haya usado el
+        # panel táctil o un mouse: entonces se sigue desde donde lo dejó.
+        if actual != self.puesto:
+            self.x, self.y = actual
+        ex, ey, ancho, alto = [user32.GetSystemMetrics(i) for i in (76, 77, 78, 79)]
+        meta = self.x + dx, self.y + dy
+        self.x = min(max(meta[0], ex), ex + ancho - 1)
+        self.y = min(max(meta[1], ey), ey + alto - 1)
+        punto = round(self.x), round(self.y)
+        if punto != actual:
+            user32.SetCursorPos(*punto)
+            ahora = time.monotonic()
+            if ahora - self.despierto > 0.25:
+                self.despierto = ahora
+                self._enviar(MOVER)  # para que Windows no apague la pantalla
+        self.puesto = self.posicion()
+        # Avisa solo en el momento de chocar, no mientras sigue apoyado.
+        choca = abs(meta[0] - self.x) > 0.5 or abs(meta[1] - self.y) > 0.5
+        if choca and not self.borde and self.al_chocar:
+            self.al_chocar()
+        if choca:
+            self.falta_x *= meta[0] == self.x
+            self.falta_y *= meta[1] == self.y
+        if choca or abs(dx) + abs(dy) > 0.5:
+            self.borde = choca
