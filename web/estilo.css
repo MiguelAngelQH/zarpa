@@ -175,6 +175,29 @@ body:not(.ampliado) .solo-ampliado { display: none; }
   .ampliado .rueda { margin-left: auto; }
 }
 
+/* ---------- teclado ---------- */
+.escritura[data-tinta] { display: none; position: fixed; left: 0; right: 0; bottom: var(--teclado, 0px); z-index: 4; padding: 8px 10px; --cara: var(--papel); }
+[data-tema="retro"] .escritura[data-tinta] { box-shadow: 0 -3px var(--tinta); }
+.escribiendo { --escritura: 116px; }
+.escribiendo .escritura { display: block; }
+.teclas { display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none; padding-bottom: 8px; }
+.teclas button { flex: none; min-width: 46px; height: 42px; padding: 0 11px; display: grid; place-items: center; color: var(--papel); background: var(--barra); border: 3px solid var(--tinta); }
+.teclas button:active { background: var(--dos); color: var(--tinta); }
+.teclas button[aria-pressed="true"] { background: var(--uno); color: var(--tinta); }
+.teclas .icono { width: 20px; height: 20px; }
+.arriba { transform: rotate(-90deg); }
+.abajo { transform: rotate(90deg); }
+.renglon { position: relative; display: flex; gap: 8px; }
+.renglon textarea { flex: 1; min-width: 0; height: 48px; padding: 10px 12px; resize: none; overflow: hidden; white-space: nowrap; border: 3px solid var(--tinta); border-radius: 0; background: #fff8e6; color: var(--tinta); font: 400 max(var(--t), 16px)/1.15 var(--cuerpo); }
+.pista { position: absolute; left: 15px; top: 0; line-height: 48px; pointer-events: none; opacity: .65; }
+.escrito .pista { display: none; }
+.renglon button { padding: 0 16px; border: 3px solid var(--tinta); background: var(--dos); font: 400 22px/1 var(--titulo); text-transform: uppercase; }
+.escribiendo .piso, .escribiendo .control > .modos { display: none; }
+.escribiendo.viendo .visor { display: none; }
+.escribiendo.viendo .monitor { flex: 1; height: auto; max-height: none; min-height: 0; }
+
+.desconectar { width: calc(100% - 6px); min-height: 54px; margin-top: 18px; display: flex; align-items: center; justify-content: center; gap: 10px; --cara: var(--dos); }
+
 /* ---------- bienvenida ---------- */
 h1 { font-size: clamp(52px, 19.6vw, 100px); line-height: .84; }
 h1 span { display: block; }
