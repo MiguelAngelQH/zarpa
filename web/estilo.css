@@ -121,3 +121,36 @@ h1, h2, .tecla, .principal, .equipo strong { font-family: var(--titulo); font-we
 .skins button[aria-pressed="true"] { border-color: var(--tinta); background: var(--uno); }
 .tarjeta .skins { margin: -4px 0 18px; }
 .campo .skins { margin-top: 8px; }
+
+/* ---------- bienvenida ---------- */
+h1 { font-size: clamp(52px, 19.6vw, 100px); line-height: .84; }
+h1 span { display: block; }
+h1 span:first-child { color: var(--dos); }
+h1 span:last-child { color: var(--uno); }
+.bienvenida { display: none; position: fixed; inset: 0; flex-direction: column; background: inherit; }
+.inicio .bienvenida { display: flex; }
+.bienvenida h1 { padding: max(30px, env(safe-area-inset-top)) 20px 22px; }
+[data-tema="monstruos"] h1 span:first-child { color: var(--texto); }
+[data-tema="monstruos"] h1 { transform: rotate(-3deg); transform-origin: 0 50%; font-size: clamp(52px, 17.6vw, 92px); }
+.marcha { flex: 1; min-height: 0; position: relative; }
+.bienvenida .tarjeta[data-tinta] { padding: 24px 24px max(32px, env(safe-area-inset-bottom)); }
+[data-tema="retro"] .bienvenida .tarjeta { box-shadow: 0 -3px var(--tinta); }
+[data-tema="monstruos"] .bienvenida .tarjeta { margin: -14px -8px -12px; }
+.tarjeta p { margin-bottom: 20px; line-height: 1.25; max-width: 36em; }
+[data-tema="retro"] .tarjeta p { font-size: 23px; line-height: 1.08; }
+.principal { width: calc(100% - 6px); min-height: 66px; --cara: var(--dos); --borde: #a93c08; font-size: 38px; line-height: 1; }
+.principal:disabled { opacity: .5; cursor: default; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .bienvenida h1[class] { font-size: 46px; padding: 14px 24px 12px; transform: none; }
+  .bienvenida h1 span { display: inline; }
+  .bienvenida .tarjeta[data-tinta] { display: flex; align-items: center; gap: 24px; padding-block: 16px 24px; }
+  .tarjeta p { flex: 1; margin: 0; }
+  .principal { width: 200px; }
+  .tarjeta .skins { width: 250px; margin: 0; }
+  .tarjeta .skins button { font-size: 18px; }
+  .tarjeta p { display: none; }
+}
+
+.aviso { visibility: hidden; transform: translateY(-300px); transition: transform .25s steps(4), visibility .25s; pointer-events: none; padding: 16px 18px; }
+.aviso[data-tinta] { position: fixed; left: 16px; right: 22px; top: 84px; z-index: 3; }
+.aviso.visible { transform: none; visibility: visible; }
