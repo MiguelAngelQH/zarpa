@@ -666,3 +666,13 @@ for (const b of todos('[data-atajo]')) {
   alPulsar(b, () => (tecla === 'centrar' ? enviar({ t: 'c' }) : enviar({ t: 'k', k: tecla, m: partes })), tecla.startsWith('vol'));
 }
 for (const b of todos('[data-atajos]')) b.addEventListener('click', () => { vibrar('toque'); $('atajos').showModal(); });
+
+// ---------------------------------------------------------------- hojas y ajustes
+
+$('ajustes').addEventListener('click', () => $('hoja').showModal());
+for (const hoja of todos('dialog')) {
+  hoja.addEventListener('click', (e) => { if (e.target === hoja) hoja.close(); });
+  hoja.querySelector('[data-cerrar]').addEventListener('click', () => hoja.close());
+}
+$('sensibilidad').value = ajustes.sensibilidad;
+$('sensibilidad').addEventListener('input', (e) => { ajustes.sensibilidad = +e.target.value; guardar(); });

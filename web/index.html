@@ -139,6 +139,21 @@
 
 <p id="aviso" class="aviso" data-tinta role="alert"><span></span></p>
 
+<dialog id="hoja" class="hoja" data-tinta>
+  <div class="hoja-titulo"><h2>Ajustes</h2><button class="redondo" data-tinta data-cerrar aria-label="Cerrar ajustes"><svg class="icono" data-icono="i-cerrar" viewBox="0 0 24 24"></svg></button></div>
+  <label class="campo">Velocidad del cursor
+    <input type="range" id="sensibilidad" min="8" max="70" step="1">
+    <span class="extremos"><span>Precisa</span><span>Rápida</span></span>
+  </label>
+  <div class="campo">Vibración
+    <div class="modos" data-tinta role="group" aria-label="Vibración"><button data-fuerza="no">Apagada</button><button data-fuerza="suave">Suave</button><button data-fuerza="fuerte">Fuerte</button></div>
+  </div>
+  <label class="campo fila">Pantalla más nítida, menos fluida <input type="checkbox" id="nitida"></label>
+  <div class="campo">Skin
+    <div class="skins" data-skins role="group" aria-label="Skin"></div>
+  </div>
+  <button class="desconectar" data-tinta id="desconectar"><svg class="icono" data-icono="i-desconectar" viewBox="0 0 24 24"></svg><span id="desconectar-texto">Desconectar</span></button>
+</dialog>
 
 <script type="module" src="app.js"></script>
 </body>
