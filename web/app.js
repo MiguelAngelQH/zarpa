@@ -690,6 +690,27 @@ $('nitida').addEventListener('change', (e) => {
   if (video?.readyState === WebSocket.OPEN) video.send(ajustes.calidad);
 });
 
+// Desconectar: la laptop cambia la clave y este celular olvida la suya.
+function olvidar(texto) {
+  try { localStorage.removeItem('clave'); sessionStorage.setItem('despedida', texto); } catch { /* modo privado */ }
+  history.replaceState(null, '', location.pathname);
+  location.reload();
+}
+let seguro = 0;
+$('desconectar').addEventListener('click', () => {
+  vibrar('toque');
+  if (!seguro) {
+    $('desconectar-texto').textContent = 'Toca otra vez para confirmar';
+    seguro = setTimeout(() => { seguro = 0; $('desconectar-texto').textContent = 'Desconectar'; }, 4000);
+    return;
+  }
+  clearTimeout(seguro);
+  $('desconectar-texto').textContent = 'Desconectando';
+  enviar({ t: 'z' });
+  // Sin respuesta de la laptop solo se puede olvidar la clave aquí.
+  setTimeout(() => olvidar('Este celular olvidó la clave, pero la laptop no respondió. El código QR anterior todavía sirve.'), 2500);
+});
+
 // Selector de skin: aparece al abrir la app y también en Ajustes.
 const SKINS = [['retro', 'Retro'], ['monstruos', 'Monstruos']];
 const marcarSkin = () => marcar(todos('[data-skin]'), (b) => b.dataset.skin === document.documentElement.dataset.tema);
