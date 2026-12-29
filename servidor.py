@@ -910,3 +910,47 @@ async def servir(opciones, ip, abrir):
     finally:
         for corredor in corredores:
             await corredor.cleanup()
+
+
+def rendir_siempre():
+    """Que Windows no frene la app por estar en segundo plano."""
+
+    class Freno(ctypes.Structure):
+        _fields_ = [("Version", wintypes.ULONG), ("Control", wintypes.ULONG), ("Estado", wintypes.ULONG)]
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.GetCurrentProcess.restype = wintypes.HANDLE
+    kernel.SetProcessInformation.argtypes = (wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD)
+    kernel.SetPriorityClass.argtypes = (wintypes.HANDLE, wintypes.DWORD)
+    proceso = kernel.GetCurrentProcess()
+    freno = Freno(1, 1, 0)
+    kernel.SetProcessInformation(proceso, 4, ctypes.byref(freno), ctypes.sizeof(freno))
+    kernel.SetPriorityClass(proceso, 0x8000)  # por encima de lo normal
+    ctypes.WinDLL("winmm").timeBeginPeriod(1)
+    sys.setswitchinterval(0.001)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Control de la laptop desde el celular")
+    parser.add_argument("--ip", help="IP de la laptop, si la detectada no es la correcta")
+    parser.add_argument("--sin-panel", action="store_true", help="no abrir el panel en el navegador")
+    parser.add_argument("--prueba", action="store_true", help="solo en esta laptop y sin HTTPS")
+    parser.add_argument("--relevo", action="store_true", help=argparse.SUPPRESS)
+    argumentos = parser.parse_args()
+    DATOS.mkdir(exist_ok=True)
+    activar_dpi()
+    if argumentos.relevo:  # esperar a que se cierre la copia sin permisos
+        limite = time.monotonic() + 15
+        while ya_encendido() and time.monotonic() < limite:
+            time.sleep(0.3)
+    if ya_encendido():
+        if not argumentos.sin_panel:
+            webbrowser.open(f"http://127.0.0.1:{PUERTO_PANEL}/")
+        sys.exit()
+    if sys.stdout is None:  # sin ventana: lo que haya que contar va a un archivo
+        sys.stdout = sys.stderr = open(DATOS / "registro.txt", "w", encoding="utf8", buffering=1)
+    rendir_siempre()
+    try:
+        asyncio.run(principal(argumentos))
+    except KeyboardInterrupt:
+        pass
