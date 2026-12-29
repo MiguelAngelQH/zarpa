@@ -268,3 +268,25 @@ function bicho(l, pose, d) {
     if (d.marca === 'espiral') l.linea(m(Array.from({ length: 9 }, (_, i) => [W * 0.45 + Math.cos(i * 0.95) * (10 - i), py - 3 + Math.sin(i * 0.95) * (10 - i)])), 3.2);
   });
 }
+
+const HEROE = { w: 96, h: 146, base: 'patas', brazos: true, cabeza: 'cuernos', detalle: () => HUESO, boca: 'dientes', ojos: 1, ey: 0.36, marca: 'corazon', color: () => CUERPO, halo: true };
+const con = (ficha) => (l, p) => bicho(l, p, ficha);
+const ELENCO = [
+  { d: con({ w: 92, h: 122, base: 'patas', brazos: true, cabeza: 'antenas', boca: 'risa', ojos: 2, marca: 'puntos' }), vel: 46 },
+  { d: con({ w: 74, h: 156, base: 'patas', cabeza: 'pelos', boca: 'colmillos', ojos: 1, marca: 'rayas', color: () => NARANJA }), vel: 38 },
+  { d: con({ w: 128, h: 92, base: 'patas', n: 4, pata: 20, cabeza: 'cresta', detalle: () => NARANJA, boca: 'lengua', ojos: 1, lado: 0.35, marca: 'espiral' }), vel: 60 },
+  { d: con({ w: 84, h: 128, base: 'patas', brazos: true, cabeza: 'orejas', boca: 'dientes', ojos: 1, marca: 'mas', color: () => CIAN }), vel: 52 },
+  { d: con({ w: 90, h: 112, base: 'patas', cabeza: 'cuernos', detalle: () => AMARILLO, boca: 'sierra', ojos: 3, marca: 'corazon' }), vel: 44 },
+];
+
+// Ficha al azar, pero siempre la misma para la misma semilla.
+function ficha(s, w, h) {
+  const de = (k, lista) => lista[Math.floor(azar(s * 3.7 + k) * lista.length)];
+  const ancho = w > h * 1.25, base = w > 60 && Math.abs(w - h) < 26 ? de(1, ['nube', 'patas']) : de(1, ['patas', 'patas', 'picos', 'gotas']);
+  return {
+    w, h, base, n: ancho ? 4 : de(2, [2, 3]), pata: 15, t: 0.84 + azar(s + 5) * 0.16, s: (azar(s + 6) - 0.5) * 12,
+    cabeza: base === 'nube' ? 'cuernos' : de(3, ['pelos', 'cuernos', 'cresta', 'orejas', 'nada', 'pelos']),
+    boca: de(4, ['dientes', 'risa', 'lengua', 'colmillos', 'sierra', 'dientes']), ojos: ancho ? de(7, [1, 2, 3]) : de(7, [1, 1, 2]),
+    lado: ancho ? (azar(s + 8) - 0.5) * 0.7 : 0, marca: de(9, ['corazon', 'rayas', 'puntos', 'mas', 'espiral']), brazos: azar(s + 10) > 0.6 && !ancho, parpado: azar(s + 12) > 0.8,
+  };
+}
