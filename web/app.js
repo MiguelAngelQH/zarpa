@@ -129,6 +129,15 @@ function anclar(vence = Infinity) { Object.assign(ancla, { activa: true, x: 0, y
 
 const botones = new Map(); // dedo -> botón presionado
 
+// Mientras arrastras algo se siente el roce, un toque cada cierto tramo.
+let roce = 0, ultimoRoce = 0;
+function texturaDeArrastre(dx, dy) {
+  if (!botones.size) { roce = 0; return; }
+  roce += Math.hypot(dx, dy);
+  const ahora = performance.now();
+  if (roce > 90 && ahora - ultimoRoce > 70) { roce = 0; ultimoRoce = ahora; vibrar('arrastre'); }
+}
+
 let miraX = 0, miraY = 0;
 let tocandoHasta = 0; // mientras tocas la pantalla en vivo, el giro no estorba
 
