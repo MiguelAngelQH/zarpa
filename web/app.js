@@ -733,3 +733,43 @@ document.addEventListener('visibilitychange', () => {
   volver();
 });
 for (const suceso of ['pageshow', 'focus', 'online']) addEventListener(suceso, volver);
+
+let tiempoAviso = 0;
+function avisar(texto) {
+  $('aviso').lastChild.textContent = texto;
+  $('aviso').classList.add('visible');
+  clearTimeout(tiempoAviso);
+  tiempoAviso = setTimeout(() => $('aviso').classList.remove('visible'), 6000);
+}
+
+const marcha = crearEscena($('marcha'), { corre: true, horizonte: 0.82 });
+$('empezar').addEventListener('click', async () => {
+  if (iniciado) return;
+  iniciado = true;
+  const permiso = Movimiento.permiso(); // primero: necesita el toque recién hecho
+  document.documentElement.requestFullscreen?.().catch(() => {});
+  const permitido = await permiso;
+  cuerpo.classList.remove('inicio');
+  marcha.quitar();
+  $('bienvenida').remove();
+  mantenerEncendida();
+  conectar();
+  animarHeroe();
+  pintarModo();
+  if (!permitido || !(await movimiento.iniciar())) {
+    if (ajustes.modo === 'movimiento') cambiarModo('tactil');
+    avisar(permitido
+      ? 'Este celular no entrega datos de giro. Quedó activado el modo táctil.'
+      : 'No diste permiso de movimiento. Quedó activado el modo táctil.');
+  }
+});
+
+const introInicial = $('intro').textContent;
+function pedirClave() {
+  $('empezar').disabled = !clave;
+  let despedida = '';
+  try { despedida = sessionStorage.getItem('despedida') || ''; sessionStorage.removeItem('despedida'); } catch { /* modo privado */ }
+  $('intro').textContent = clave ? introInicial : despedida || 'Falta la clave. Escanea el código QR que aparece en la laptop.';
+}
+pedirClave();
+pintarModo();
