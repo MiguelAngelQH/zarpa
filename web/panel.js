@@ -1,5 +1,7 @@
 import { crearDesfile, entintar, ponerSkin } from './animacion.js';
+import { abrirGuia } from './guia.js';
 
+document.body.classList.toggle('con-marco', location.search === '?ventana');
 ponerSkin('retro');
 entintar();
 const $ = (id) => document.getElementById(id);
@@ -7,12 +9,30 @@ const desfile = crearDesfile($('desfile'), 7);
 let skin = 'retro';
 let pidiendo = false;
 let codigo = '';
+let conVentana = false;
+let guiaVista = false;
+
+const PASOS = [
+  { titulo: 'Tu celular manda', texto: 'Voy a convertir tu celular en el control de esta laptop. Sin cables y sin instalar nada en el celular.', logo: true },
+  { titulo: 'Escanea el código', texto: 'Con el celular en el mismo WiFi, abre la cámara, apunta al código QR y toca el enlace.', demo: 'qr', gesto: 'girar' },
+  { titulo: 'Chrome va a dudar', texto: 'Dirá que la conexión no es privada, porque el certificado lo creó tu propia laptop. Toca Configuración avanzada y luego Continuar.', demo: 'aviso', gesto: 'chocar' },
+  { titulo: 'Muévelo', texto: 'Toca Empezar en el celular y gíralo. El cursor lo sigue, y el celular te enseña el resto.', demo: 'mover' },
+  { titulo: 'Controla todo', texto: 'Este botón le da permiso de administrador, para manejar también el Administrador de tareas y los instaladores. Windows te preguntará primero.', demo: 'todo', gesto: 'girar' },
+  { titulo: 'Siempre cerca', texto: 'Si cierras la ventana, sigo encendido junto al reloj. Para apagarme, haz clic derecho en mi ícono.', demo: 'reloj', ventana: true },
+  { titulo: 'Todo listo', texto: 'No compartas el código QR: quien lo tenga y esté en tu WiFi puede manejar esta laptop.' },
+];
+function mostrarGuia() {
+  abrirGuia(PASOS.filter((p) => !p.ventana || conVentana), { alTerminar: () => pedir('guia') });
+}
 
 function mostrar(d) {
+  conVentana = d.ventana;
   // Al desvincular un celular cambia la clave, y con ella el código.
   if (codigo && d.codigo !== codigo) $('qr').src = `qr.svg?${d.codigo}`;
   codigo = d.codigo;
   if (d.skin !== skin) ponerSkin((skin = d.skin)); // la misma que eligió el celular
+  if (!d.guia && !guiaVista) mostrarGuia();
+  guiaVista = true;
   desfile.hacer('festejar', d.conectados > 0);
   document.body.classList.toggle('conectado', d.conectados > 0);
   $('admin').setAttribute('aria-pressed', d.admin);
@@ -30,7 +50,7 @@ async function revisar() {
     mostrar(await (await fetch('estado')).json());
   } catch {
     document.body.classList.remove('conectado');
-    $('situacion-texto').textContent = 'Apagado. Abre iniciar.bat para encenderlo.';
+    $('situacion-texto').textContent = 'Zarpa está apagada';
   }
   setTimeout(revisar, 1500);
 }
@@ -49,4 +69,20 @@ $('admin').addEventListener('click', async () => {
   } catch { /* se está reiniciando */ }
   setTimeout(() => { pidiendo = false; }, 3000);
 });
+// La app de escritorio no usa el marco de Windows: esta barra hace su trabajo.
+const marco = (accion, ...datos) => window.pywebview?.api?.[accion]?.(...datos);
+for (const accion of ['minimizar', 'agrandar', 'cerrar']) {
+  // Que apretar un botón no empiece a arrastrar la ventana.
+  $(accion).addEventListener('mousedown', (e) => e.stopPropagation());
+  $(accion).addEventListener('click', () => marco(accion));
+}
+$('marco').addEventListener('dblclick', (e) => { if (!e.target.closest('button')) marco('agrandar'); });
+$('estirar').addEventListener('pointerdown', (e) => {
+  const borde = $('estirar'), dx = innerWidth - e.clientX, dy = innerHeight - e.clientY;
+  borde.setPointerCapture(e.pointerId);
+  borde.onpointermove = (m) => marco('estirar', (m.clientX + dx) * devicePixelRatio, (m.clientY + dy) * devicePixelRatio);
+  borde.onlostpointercapture = () => { borde.onpointermove = null; };
+});
+
+$('ver-guia').addEventListener('click', mostrarGuia);
 $('apagar').addEventListener('click', () => pedir('apagar'));

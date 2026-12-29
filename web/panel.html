@@ -3,11 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Conecta tu celular</title>
+<title>Zarpa</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="estilo.css">
 </head>
 <body class="panel">
+<svg hidden>
+  <symbol id="i-minimizar" viewBox="0 0 24 24"><path d="M4 18h16"/></symbol>
+  <symbol id="i-agrandar" viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/></symbol>
+  <symbol id="i-cerrar" viewBox="0 0 24 24"><path d="M19 5 5 19M5 5l14 14"/></symbol>
+</svg>
+<header class="marco pywebview-drag-region" id="marco">
+  <svg class="marco-cara" viewBox="0 0 34 34" aria-hidden="true"><path d="M6 9 7 2l7 5h8l6-5 1 7v22H5z"/><circle cx="17" cy="17" r="7"/><circle cx="18" cy="17" r="3"/></svg>
+  <strong>Zarpa</strong>
+  <button class="marco-boton" data-tinta id="minimizar" aria-label="Minimizar"><svg class="icono" data-icono="i-minimizar" viewBox="0 0 24 24"></svg></button>
+  <button class="marco-boton" data-tinta id="agrandar" aria-label="Agrandar"><svg class="icono" data-icono="i-agrandar" viewBox="0 0 24 24"></svg></button>
+  <button class="marco-boton salir" data-tinta id="cerrar" aria-label="Cerrar"><svg class="icono" data-icono="i-cerrar" viewBox="0 0 24 24"></svg></button>
+</header>
+<div class="marco-estirar" id="estirar" aria-hidden="true"></div>
 <main>
   <div class="codigo" data-tinta><img id="qr" src="qr.svg" alt="Código QR para conectar el celular"></div>
   <div class="guia">
@@ -22,6 +35,7 @@
     <div class="opciones">
       <button class="opcion" data-tinta id="admin" aria-pressed="false"><span id="admin-texto">Controlar todo</span></button>
       <button class="opcion" data-tinta id="arranque" aria-pressed="false"><span id="arranque-texto">Iniciar con Windows</span></button>
+      <button class="opcion" data-tinta id="ver-guia">Ver guía</button>
       <button class="opcion" data-tinta id="apagar">Apagar control</button>
     </div>
   </div>
