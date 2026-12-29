@@ -676,3 +676,16 @@ for (const hoja of todos('dialog')) {
 }
 $('sensibilidad').value = ajustes.sensibilidad;
 $('sensibilidad').addEventListener('input', (e) => { ajustes.sensibilidad = +e.target.value; guardar(); });
+for (const b of todos('[data-fuerza]')) b.addEventListener('click', () => {
+  ajustes.fuerza = b.dataset.fuerza;
+  guardar();
+  vibrar('abre');
+  marcar(todos('[data-fuerza]'), (x) => x === b);
+});
+marcar(todos('[data-fuerza]'), (b) => b.dataset.fuerza === ajustes.fuerza);
+$('nitida').checked = ajustes.calidad === 'nitida';
+$('nitida').addEventListener('change', (e) => {
+  ajustes.calidad = e.target.checked ? 'nitida' : 'rapida';
+  guardar();
+  if (video?.readyState === WebSocket.OPEN) video.send(ajustes.calidad);
+});
