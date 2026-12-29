@@ -11,3 +11,17 @@ Mueves el celular y se mueve el cursor de la laptop. También tiene clic izquier
 5. Toca Empezar.
 
 Después basta con abrir `iniciar.bat`. Queda funcionando sin ventana. Para apagarlo, usa el botón Apagar control de la página del QR (si la cerraste, abre `iniciar.bat` otra vez). Ahí también puedes activar Iniciar con Windows.
+
+## Uso
+
+- **Mover:** sostén el celular como un control remoto y gíralo. Toca el texto bajo el dibujo para pausar y acomodar la mano.
+- **Arrastrar:** mantén presionado Clic izquierdo y mueve el celular.
+- **Rueda:** desliza el dedo en la franja entre los dos clics.
+- **Pantalla:** botón del monitor, arriba. La lupa acerca la imagen y el otro botón la amplía. La imagen se toca: un toque es clic, mantener es clic derecho, mantener y mover arrastra, deslizar desplaza y dos dedos acercan.
+- **Teclado:** botón del teclado, arriba. Lo que escribes sale en la laptop. Toca Ctrl, Alt, Shift o Win y luego una letra para combinarlas. Si tocas un campo de texto en la pantalla en vivo, se abre solo.
+- **Atajos:** botón del rayo. Volumen, música, copiar y pegar, ventanas y presentaciones.
+- **Táctil:** usa el dibujo como el panel táctil de una laptop. Dos dedos desplazan y dos toques juntos hacen clic derecho.
+- **Skins:** elige Retro o Monstruos al abrir la app o en Ajustes. La página de la laptop usa la misma.
+- **Vibración (Android):** cada cosa se siente distinta: los dos clics, el arrastre, la rueda, chocar con el borde, pasar sobre un enlace y abrir, cerrar, cambiar, maximizar o minimizar ventanas. Se regula en Ajustes.
+- **Desconectar:** en Ajustes, al final. Desvincula el celular y cambia la clave: los enlaces y códigos QR anteriores dejan de servir, también en otros celulares.
+- **Ajustes:** velocidad del cursor, vibración, nitidez y skin.
