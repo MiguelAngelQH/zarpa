@@ -671,6 +671,15 @@ class Servidor:
         self.abiertos = {w for w in self.abiertos if not w.closed} | {ws}
         return ws
 
+    async def desvincular(self, ws):
+        """El celular se despide: su clave deja de servir, también en enlaces viejos."""
+        self.clave = renovar_clave()
+        await self._mandar(ws, {"t": "adios"})
+        await asyncio.gather(
+            *(w.close(code=4001, message=b"clave") for w in list(self.abiertos) if not w.closed),
+            return_exceptions=True,
+        )
+
     async def control(self, request):
         ws = await self._abrir(request)
         if ws is None:
