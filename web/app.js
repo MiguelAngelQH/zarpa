@@ -453,3 +453,97 @@ function acercar(valor, c = cursor) {
   dibujar();
 }
 $('zoom').addEventListener('click', () => acercar(zoom < 1.5 ? 2 : zoom < 2.5 ? 3 : 1));
+
+// Tocar la pantalla en vivo como si fuera táctil:
+//   un toque: clic            mantener: clic derecho      mantener y mover: arrastrar
+//   deslizar: desplazar       dos dedos: acercar y mover la vista
+{
+  const dedos = new Map();
+  let modo = '', inicio = null, reloj = 0, pinza = null;
+  const aLaptop = (x, y) => {
+    const r = lienzo.getBoundingClientRect();
+    return { x: +limitar((x - r.left - lugar.x) / lugar.w).toFixed(4), y: +limitar((y - r.top - lugar.y) / lugar.h).toFixed(4) };
+  };
+  const marca = (p, color) => { onda = { ...p, color, t: performance.now() }; dibujar(); };
+  const medirPinza = () => {
+    const [a, b] = [...dedos.values()];
+    return { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 };
+  };
+  const retener = () => { tocandoHasta = performance.now() + 1500; };
+
+  lienzo.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (!cuadro) return;
+    lienzo.setPointerCapture(e.pointerId);
+    retener();
+    dedos.set(e.pointerId, [e.clientX, e.clientY]);
+    clearTimeout(reloj);
+    if (dedos.size === 1) {
+      frenarRueda();
+      modo = 'toque';
+      inicio = { cx: e.clientX, cy: e.clientY, p: aLaptop(e.clientX, e.clientY) };
+      reloj = setTimeout(() => {
+        modo = 'largo';
+        vibrar('derecho');
+        marca(inicio.p, '#ff6b1a');
+      }, 420);
+    } else if (dedos.size === 2 && modo !== 'arrastre') {
+      modo = 'pinza';
+      pinza = { ...medirPinza(), zoom, centro: [(lienzo.clientWidth / 2 - lugar.x) / lugar.w, (lienzo.clientHeight / 2 - lugar.y) / lugar.h] };
+    }
+  });
+  lienzo.addEventListener('pointermove', (e) => {
+    const p = dedos.get(e.pointerId);
+    if (!p) return;
+    const dy = e.clientY - p[1];
+    p[0] = e.clientX;
+    p[1] = e.clientY;
+    retener();
+    const lejos = Math.hypot(e.clientX - inicio.cx, e.clientY - inicio.cy);
+    if (modo === 'toque' && lejos > 9) {
+      clearTimeout(reloj);
+      modo = 'desliza';
+      enviar({ t: 'i', ...inicio.p });
+    } else if (modo === 'largo' && lejos > 9) {
+      modo = 'arrastre';
+      enviar({ t: 'i', ...inicio.p });
+      enviar({ t: 'b', b: 'l', d: 1 });
+      botones.set('pantalla', 'l');
+      vibrar('izquierdo');
+    }
+    // La página de la laptop queda pegada al dedo.
+    if (modo === 'desliza') arrastrarRueda((dy / lugar.h) * altoLaptop * 1.2);
+    else if (modo === 'arrastre') {
+      enviar({ t: 'i', s: 1, ...aLaptop(e.clientX, e.clientY) });
+      texturaDeArrastre(0, Math.abs(dy) * 2);
+    } else if (modo === 'pinza' && dedos.size === 2) {
+      const m = medirPinza(), z = limitar((pinza.zoom * m.d) / pinza.d, 1, 5), f = z / zoom;
+      acercar(z, [
+        limitar(pinza.centro[0] - (m.x - pinza.x) / (lugar.w * f)),
+        limitar(pinza.centro[1] - (m.y - pinza.y) / (lugar.h * f)),
+      ]);
+    }
+  });
+  const fin = (e) => {
+    if (!dedos.delete(e.pointerId)) return;
+    clearTimeout(reloj);
+    retener();
+    const bien = e.type === 'pointerup';
+    if (modo === 'toque' && bien) {
+      enviar({ t: 'q', b: 'l', ...inicio.p });
+      vibrar('izquierdo');
+      marca(inicio.p, '#a8e000');
+      celebrar();
+    } else if (modo === 'largo' && bien) enviar({ t: 'q', b: 'r', ...inicio.p });
+    else if (modo === 'desliza') lanzarRueda();
+    if (modo === 'arrastre') {
+      enviar({ t: 'i', ...aLaptop(e.clientX, e.clientY) });
+      enviar({ t: 'b', b: 'l', d: 0 });
+      botones.delete('pantalla');
+      vibrar('soltar');
+    }
+    modo = dedos.size ? 'espera' : '';
+  };
+  lienzo.addEventListener('pointerup', fin);
+  lienzo.addEventListener('pointercancel', fin);
+}
