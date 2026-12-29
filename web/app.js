@@ -170,3 +170,39 @@ function animarHeroe() {
   }
   requestAnimationFrame(animarHeroe);
 }
+
+// ---------------------------------------------------------------- botones del mouse
+
+function presionar(el, boton, id) {
+  if ([...botones.values()].includes(boton)) return;
+  botones.set(id, boton);
+  el.classList.add('presionado');
+  anclar();
+  enviar({ t: 'b', b: boton, d: 1 });
+  vibrar(boton === 'l' ? 'izquierdo' : 'derecho');
+  heroe.hacer(boton === 'l' ? 'saltar' : 'girar');
+  desfile.hacer('saltar');
+}
+function soltar(el, id) {
+  const boton = botones.get(id);
+  if (!boton) return;
+  botones.delete(id);
+  el.classList.remove('presionado');
+  anclar(performance.now() + 350);
+  vibrar('soltar');
+  enviar({ t: 'b', b: boton, d: 0 });
+}
+function soltarTodo() {
+  botones.clear();
+  ancla.activa = false;
+  todos('.presionado').forEach((e) => e.classList.remove('presionado'));
+}
+for (const el of todos('[data-boton]')) {
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    el.setPointerCapture(e.pointerId);
+    presionar(el, el.dataset.boton, e.pointerId);
+  });
+  for (const fin of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(fin, (e) => soltar(el, e.pointerId));
+}
+addEventListener('contextmenu', (e) => e.preventDefault());
