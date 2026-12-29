@@ -1,0 +1,4 @@
+-r ../requirements.txt
+pywebview>=5.3,<7
+pystray>=0.19
+pyinstaller>=6.11
