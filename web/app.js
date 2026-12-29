@@ -93,3 +93,14 @@ setInterval(() => {
   if (performance.now() - ultimaSenal > 3500) conectar();
   else enviar({ t: 'e' });
 }, 1000);
+
+// Lo que pasa en la laptop se siente en la mano y lo actúan los monstruitos.
+function reaccionar(suceso) {
+  if (suceso === 'escribir') { if (verPantalla) abrirTeclado(); return; }
+  vibrar(suceso);
+  if (suceso === 'borde') heroe.hacer('chocar');
+  else if (suceso === 'abre' || suceso === 'aviso') celebrar();
+  else if (suceso === 'cierra' || suceso === 'minimiza') { heroe.hacer('chocar'); desfile.hacer('correr', -1); }
+  else if (suceso === 'cambio' || suceso === 'maximiza' || suceso === 'restaura') desfile.hacer('saltar');
+}
+function celebrar() { heroe.hacer('saltar'); desfile.hacer('saltar'); }
