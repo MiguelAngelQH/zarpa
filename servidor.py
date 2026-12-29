@@ -434,3 +434,12 @@ def cargar_certificado(ip):
         )
     )
     return cert_pem, llave_pem
+
+
+# ---------------------------------------------------------------- servidor
+
+
+def numero(valor, limite):
+    if isinstance(valor, bool) or not isinstance(valor, (int, float)) or not math.isfinite(valor):
+        return 0.0
+    return max(-limite, min(limite, float(valor)))
