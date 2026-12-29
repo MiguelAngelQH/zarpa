@@ -548,6 +548,32 @@ def numero(valor, limite):
     return max(-limite, min(limite, float(valor)))
 
 
+class Arranque:
+    """Iniciar con Windows, solo si el usuario lo activa en el panel."""
+
+    CLAVE = r"Software\Microsoft\Windows\CurrentVersion\Run"
+    NOMBRE = "ControlDeLaptop"
+
+    @classmethod
+    def activo(cls):
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, cls.CLAVE) as clave:
+                winreg.QueryValueEx(clave, cls.NOMBRE)
+            return True
+        except OSError:
+            return False
+
+    @classmethod
+    def poner(cls, si):
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, cls.CLAVE, 0, winreg.KEY_SET_VALUE) as clave:
+            if si:
+                programa = Path(sys.prefix) / "Scripts" / "pythonw.exe"
+                orden = f'"{programa}" "{RAIZ / "servidor.py"}" --sin-panel'
+                winreg.SetValueEx(clave, cls.NOMBRE, 0, winreg.REG_SZ, orden)
+            else:
+                winreg.DeleteValue(clave, cls.NOMBRE)
+
+
 class Servidor:
     def __init__(self, clave, direccion):
         self.clave = clave
@@ -772,6 +798,15 @@ class Servidor:
                 "codigo": hashlib.sha256(self.clave.encode()).hexdigest()[:10],
             }
         )
+
+    async def cambiar_arranque(self, request):
+        Arranque.poner(not Arranque.activo())
+        return await self.estado(request)
+
+    async def apagar_todo(self, request):
+        asyncio.get_running_loop().call_later(0.3, self.apagar.set)
+        return web.json_response({})
+
 
 @web.middleware
 async def solo_laptop(request, handler):
