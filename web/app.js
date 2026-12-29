@@ -328,3 +328,104 @@ $('pausa').addEventListener('click', () => {
   visor.addEventListener('pointerup', fin);
   visor.addEventListener('pointercancel', fin);
 }
+
+// ---------------------------------------------------------------- pantalla de la laptop
+
+const lienzo = $('lienzo');
+const pincel = lienzo.getContext('2d');
+const flecha = new Path2D('M0 0 L0 17 L4 13.2 L6.6 19.2 L9.3 18 L6.8 12.2 L12.2 12.2 Z');
+let video = null;
+let cuadro = null;
+let cursor = [0.5, 0.5];
+let centro = [0.5, 0.5]; // punto de la laptop que queda al medio al acercar
+let zoom = 1;
+let lugar = { x: 0, y: 0, w: 1, h: 1 }; // dónde quedó la imagen, en px del celular
+let onda = null;
+let pedido = 0;
+const limitar = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b);
+
+function dibujar() { if (!pedido) pedido = requestAnimationFrame(pintarPantalla); }
+
+function pintarPantalla(t) {
+  pedido = 0;
+  if (!cuadro) return;
+  const dpr = Math.min(devicePixelRatio || 1, 2), W = lienzo.clientWidth, H = lienzo.clientHeight;
+  if (!W || !H) return;
+  if (lienzo.width !== Math.round(W * dpr) || lienzo.height !== Math.round(H * dpr)) { lienzo.width = Math.round(W * dpr); lienzo.height = Math.round(H * dpr); }
+  const escala = Math.min(W / cuadro.width, H / cuadro.height) * zoom, w = cuadro.width * escala, h = cuadro.height * escala;
+  const lado = (total, largo, c) => (largo <= total ? (total - largo) / 2 : limitar(total / 2 - c * largo, total - largo, 0));
+  lugar = { x: lado(W, w, centro[0]), y: lado(H, h, centro[1]), w, h };
+  pincel.setTransform(dpr, 0, 0, dpr, 0, 0);
+  pincel.clearRect(0, 0, W, H);
+  pincel.imageSmoothingQuality = 'medium';
+  pincel.drawImage(cuadro, lugar.x, lugar.y, w, h);
+  if (onda) { // marca de dónde tocaste
+    const v = (t - onda.t) / 320;
+    if (v < 1) {
+      pincel.beginPath();
+      pincel.arc(lugar.x + onda.x * w, lugar.y + onda.y * h, 6 + Math.max(v, 0) * 24, 0, 7);
+      pincel.lineWidth = 5 * (1 - v) + 1;
+      pincel.strokeStyle = onda.color;
+      pincel.stroke();
+      dibujar();
+    } else onda = null;
+  }
+  pincel.save();
+  pincel.translate(lugar.x + cursor[0] * w, lugar.y + cursor[1] * h);
+  pincel.lineJoin = 'round';
+  pincel.lineWidth = 2.4;
+  pincel.strokeStyle = '#111111';
+  pincel.fillStyle = '#ffffff';
+  pincel.stroke(flecha);
+  pincel.fill(flecha);
+  pincel.restore();
+}
+
+function abrirPantalla() {
+  cerrarPantalla();
+  const ws = new WebSocket(direccion('pantalla'));
+  ws.binaryType = 'arraybuffer';
+  video = ws;
+  let recibidos = 0, puesto = 0;
+  ws.onopen = () => { ws.send(JSON.stringify({ k: clave })); ws.send(ajustes.calidad); };
+  ws.onmessage = async (e) => {
+    const vista = new DataView(e.data);
+    cursor = [vista.getFloat32(0, true), vista.getFloat32(4, true)];
+    if (performance.now() > tocandoHasta) centro = cursor;
+    if (e.data.byteLength > 8) {
+      const orden = ++recibidos;
+      try {
+        const imagen = new Blob([new Uint8Array(e.data, 8)], { type: 'image/jpeg' });
+        const nuevo = await createImageBitmap(imagen);
+        if (orden < puesto || video !== ws) { nuevo.close(); return; }
+        puesto = orden;
+        ultimaImagen = imagen;
+        cuadro?.close();
+        cuadro = nuevo;
+        lienzo.parentElement.style.setProperty('--proporcion', nuevo.width / nuevo.height);
+        cuerpo.classList.add('con-imagen');
+      } finally {
+        if (ws.readyState === WebSocket.OPEN) ws.send('ok');
+      }
+    }
+    dibujar();
+  };
+  ws.onclose = () => {
+    if (video !== ws) return;
+    video = null;
+    if (verPantalla && canal?.readyState === WebSocket.OPEN) setTimeout(() => { if (verPantalla && !video) abrirPantalla(); }, 1000);
+  };
+}
+function cerrarPantalla() {
+  const ws = video;
+  video = null;
+  ws?.close();
+}
+
+$('pantalla').addEventListener('click', () => {
+  verPantalla = !verPantalla;
+  cuerpo.classList.toggle('viendo', verPantalla);
+  $('pantalla').setAttribute('aria-pressed', verPantalla);
+  if (verPantalla) abrirPantalla();
+  else { cerrarPantalla(); ampliar(false); cuerpo.classList.remove('con-imagen'); }
+});

@@ -32,6 +32,18 @@
     <button class="redondo" data-tinta id="ajustes" aria-label="Ajustes"><svg class="icono" data-icono="i-ajustes" viewBox="0 0 24 24"></svg></button>
   </header>
 
+  <section class="monitor" data-tinta aria-label="Pantalla de la laptop">
+    <canvas id="lienzo"></canvas>
+    <p class="espera">Cargando la pantalla</p>
+    <div class="sobre">
+      <button class="pastilla solo-ampliado" data-tinta id="mover" aria-label="Mover el cursor con el celular" aria-pressed="false"><svg class="icono" data-icono="i-mover" viewBox="0 0 24 24"></svg></button>
+      <button class="pastilla solo-ampliado" data-tinta data-atajos aria-label="Atajos y multimedia"><svg class="icono" data-icono="i-rayo" viewBox="0 0 24 24"></svg></button>
+      <button class="pastilla solo-ampliado" data-tinta data-teclado aria-label="Abrir el teclado"><svg class="icono" data-icono="i-teclado" viewBox="0 0 24 24"></svg></button>
+      <button class="pastilla" data-tinta id="zoom" aria-label="Cambiar acercamiento"><svg class="icono" data-icono="i-lupa" viewBox="0 0 24 24"></svg><span id="zoom-texto">1x</span></button>
+      <button class="pastilla" data-tinta id="ampliar" aria-label="Ampliar pantalla" aria-pressed="false"><svg class="icono" data-icono="i-ampliar" viewBox="0 0 24 24"></svg></button>
+    </div>
+  </section>
+
   <section class="visor" data-tinta id="visor" aria-label="Zona de movimiento">
     <div class="ventana">doodles.exe</div>
     <div class="escena" id="escena"></div>
