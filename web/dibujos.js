@@ -25,3 +25,28 @@ export function ponerTema(nombre) {
   usarColores(e);
   lectores.forEach((f) => f());
 }
+
+const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+function mezclar(a, b, k) {
+  const x = rgb(a), y = rgb(b);
+  return `#${x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, '0')).join('')}`;
+}
+const cercanos = new Map();
+function aPaleta(datos) {
+  const pal = PALETA.map(rgb);
+  for (let i = 0; i < datos.length; i += 4) {
+    if (datos[i + 3] < 120) { datos[i + 3] = 0; continue; }
+    const k = ((datos[i] >> 3) << 10) | ((datos[i + 1] >> 3) << 5) | (datos[i + 2] >> 3);
+    let q = cercanos.get(k);
+    if (!q) {
+      let mejor = Infinity;
+      for (const c of pal) { const d = (c[0] - datos[i]) ** 2 + (c[1] - datos[i + 1]) ** 2 + (c[2] - datos[i + 2]) ** 2; if (d < mejor) { mejor = d; q = c; } }
+      cercanos.set(k, q);
+    }
+    datos[i] = q[0]; datos[i + 1] = q[1]; datos[i + 2] = q[2]; datos[i + 3] = 255;
+  }
+}
+const CUADRO = 1000 / 12;
+export const quieto = { matches: false };
+// Sirve igual en la página que en el hilo de pintura.
+const nuevoLienzo = (w, h) => ('OffscreenCanvas' in globalThis ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h }));
