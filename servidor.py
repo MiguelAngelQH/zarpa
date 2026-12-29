@@ -574,6 +574,23 @@ class Arranque:
                 winreg.DeleteValue(clave, cls.NOMBRE)
 
 
+def es_admin():
+    return bool(ctypes.windll.shell32.IsUserAnAdmin())
+
+
+def abrir_como_admin():
+    """Abre otra copia con permisos de administrador. Windows le pregunta al usuario.
+
+    Sin ellos, Windows ignora los clics y teclas que van a programas de administrador.
+    """
+    programa = Path(sys.prefix) / "Scripts" / "pythonw.exe"
+    orden = subprocess.list2cmdline([str(RAIZ / "servidor.py"), *sys.argv[1:], "--sin-panel", "--relevo"])
+    abrir = ctypes.WinDLL("shell32").ShellExecuteW
+    abrir.argtypes = [wintypes.HWND] + [wintypes.LPCWSTR] * 4 + [ctypes.c_int]
+    abrir.restype = ctypes.c_size_t
+    return abrir(None, "runas", str(programa), orden, str(RAIZ), 0) > 32
+
+
 class Servidor:
     def __init__(self, clave, direccion):
         self.clave = clave
@@ -798,6 +815,18 @@ class Servidor:
                 "codigo": hashlib.sha256(self.clave.encode()).hexdigest()[:10],
             }
         )
+
+    async def ser_admin(self, request):
+        aceptado = es_admin()
+        if not aceptado and not self.pidiendo:
+            self.pidiendo = True
+            try:
+                aceptado = await asyncio.to_thread(abrir_como_admin)
+            finally:
+                self.pidiendo = False
+            if aceptado:  # la copia nueva espera a que esta se cierre
+                asyncio.get_running_loop().call_later(0.3, self.apagar.set)
+        return web.json_response({"aceptado": aceptado})
 
     async def cambiar_arranque(self, request):
         Arranque.poner(not Arranque.activo())
