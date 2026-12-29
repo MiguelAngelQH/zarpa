@@ -547,3 +547,26 @@ $('zoom').addEventListener('click', () => acercar(zoom < 1.5 ? 2 : zoom < 2.5 ? 
   lienzo.addEventListener('pointerup', fin);
   lienzo.addEventListener('pointercancel', fin);
 }
+
+let pausaPrevia = false;
+async function ampliar(si) {
+  if (si === cuerpo.classList.contains('ampliado')) return;
+  cuerpo.classList.toggle('ampliado', si);
+  $('ampliar').setAttribute('aria-pressed', si);
+  // En grande se usa con los dedos; el botón de mover vuelve a activar el giro.
+  if (si) pausaPrevia = pausado;
+  pausar(si ? true : pausaPrevia);
+  try {
+    if (si) {
+      if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.();
+      await screen.orientation?.lock?.('landscape');
+    } else screen.orientation?.unlock?.();
+  } catch { /* si no se puede girar por código, se gira a mano */ }
+}
+$('ampliar').addEventListener('click', () => ampliar(!cuerpo.classList.contains('ampliado')));
+$('mover').addEventListener('click', () => {
+  vibrar('toque');
+  if (ajustes.modo === 'tactil') cambiarModo('movimiento');
+  else pausar(!pausado);
+});
+new ResizeObserver(dibujar).observe(lienzo);
