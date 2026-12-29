@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="es" data-tema="retro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=overlays-content">
+<meta name="theme-color" content="#101040">
+<title>Control de la laptop</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body class="inicio">
+
+<!-- Íconos Lucide -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+  <symbol id="i-centrar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></symbol>
+  <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></symbol>
+  <symbol id="i-ampliar" viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></symbol>
+  <symbol id="i-lupa" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35M11 8v6M8 11h6"/></symbol>
+  <symbol id="i-cerrar" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+</svg>
+
+<main class="control">
+  <header class="barra">
+    <div class="equipo">
+      <strong id="nombre">Tu laptop</strong>
+      <span id="estado" role="status">Sin conectar</span>
+    </div>
+    <button class="redondo" data-tinta id="pantalla" aria-label="Ver la pantalla de la laptop" aria-pressed="false"><svg class="icono" data-icono="i-monitor" viewBox="0 0 24 24"></svg></button>
+    <button class="redondo" data-tinta data-teclado aria-label="Abrir el teclado"><svg class="icono" data-icono="i-teclado" viewBox="0 0 24 24"></svg></button>
+    <button class="redondo" data-tinta data-atajos aria-label="Atajos y multimedia"><svg class="icono" data-icono="i-rayo" viewBox="0 0 24 24"></svg></button>
+    <button class="redondo" data-tinta id="ajustes" aria-label="Ajustes"><svg class="icono" data-icono="i-ajustes" viewBox="0 0 24 24"></svg></button>
+  </header>
+
+  <section class="visor" data-tinta id="visor" aria-label="Zona de movimiento">
+    <div class="ventana">doodles.exe</div>
+    <div class="escena" id="escena"></div>
+    <button class="pausa" id="pausa"></button>
+  </section>
+
+  <section class="piso">
+    <div class="desfile" id="desfile"></div>
+    <div class="mouse">
+    <button class="tecla izquierda" data-tinta data-boton="l">Clic izquierdo</button>
+    <div class="rueda" data-tinta id="rueda" role="img" aria-label="Rueda para desplazar"><i></i></div>
+    <button class="tecla derecha" data-tinta data-boton="r">Clic derecho</button>
+    </div>
+  </section>
+</main>
+
+<section class="bienvenida" id="bienvenida">
+  <h1 class="lema"><span>Tu celular</span> <span>es el mouse</span></h1>
+  <div class="marcha" id="marcha"></div>
+  <div class="tarjeta" data-tinta>
+    <p id="intro">Sostenlo como un control remoto, apuntando hacia la laptop. Gíralo y el cursor lo sigue.</p>
+    <div class="skins" data-skins role="group" aria-label="Elige tu skin"></div>
+    <button class="principal" data-tinta id="empezar">Empezar</button>
+  </div>
+</section>
+
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
