@@ -139,13 +139,17 @@ class App:
         self.ventana.destroy()
 
     def al_encender(self):
-        self.ventana.load_url(f"http://127.0.0.1:{servidor.PUERTO_PANEL}/?ventana")
+        self.ventana.load_url(servidor.enlace_del_panel("&ventana"))
+
+    def al_vincular(self, nombre):
+        self.icono.notify(f"Entró un celular nuevo: {nombre}. Si no eres tú, sácalo desde Dispositivos.", NOMBRE)
 
     def servir(self):
         """Corre el servidor. Termina cuando se apaga desde el panel o el menú."""
         opciones = argparse.Namespace(
             ip=None, sin_panel=True, prueba=False,
             al_encender=self.al_encender,
+            al_vincular=self.al_vincular,
             al_mostrar=lambda: threading.Thread(target=self.mostrar, daemon=True).start(),
         )
         try:
