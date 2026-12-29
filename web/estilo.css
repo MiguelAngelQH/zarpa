@@ -257,3 +257,24 @@ h2 { font-size: 40px; line-height: 1; }
 .campo input[type="checkbox"] { -webkit-appearance: none; appearance: none; width: 60px; height: 33px; flex: none; border: 3px solid var(--tinta); background: linear-gradient(var(--tinta), var(--tinta)) 4px 50% / 19px 19px no-repeat, #fff8e6; }
 .campo input[type="checkbox"]:checked { background-color: var(--uno); background-position: 31px 50%; }
 .extremos { display: flex; justify-content: space-between; }
+
+/* ---------- panel de la laptop ---------- */
+.panel { display: flex; flex-direction: column; overflow: auto; user-select: text; -webkit-user-select: text; --t: 24px; }
+[data-tema="monstruos"] .panel { --t: 17px; }
+.panel main { flex: 1 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 32px 70px; padding: 28px 40px 10px; }
+.codigo { padding: 30px; }
+.codigo img { display: block; width: min(300px, 65vw); }
+.guia { max-width: 540px; font-size: var(--t); }
+.guia h1 { font-size: 92px; }
+.guia ol { margin: 18px 0; padding-left: 28px; line-height: 1.12; }
+[data-tema="monstruos"] .guia ol { line-height: 1.4; }
+.guia li { padding: 4px 0; }
+.guia li::marker { color: var(--dos); }
+.situacion { display: inline-block; padding: 12px 20px; }
+.opciones { display: flex; flex-wrap: wrap; gap: 16px 20px; margin-top: 22px; }
+.opcion { padding: 10px 16px; }
+.opcion[aria-pressed="true"] { --cara: var(--tres); }
+.conectado .situacion { --cara: var(--uno); }
+.panel .desfile { height: 118px; flex: none; border-bottom: 18px solid var(--uno); box-sizing: content-box; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }

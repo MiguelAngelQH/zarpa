@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="es" data-tema="retro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conecta tu celular</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body class="panel">
+<main>
+  <div class="codigo" data-tinta><img id="qr" src="qr.svg" alt="Código QR para conectar el celular"></div>
+  <div class="guia">
+    <h1><span>Conecta</span> <span>tu celular</span></h1>
+    <ol>
+      <li>Conecta el celular al mismo WiFi que esta laptop.</li>
+      <li>Escanea el código con la cámara y abre el enlace.</li>
+      <li>El navegador avisará que la conexión no es privada, porque el certificado lo creó tu propia laptop. Toca Avanzado y luego Continuar.</li>
+      <li>Toca Empezar y mueve el celular.</li>
+    </ol>
+    <p class="situacion" data-tinta role="status"><span id="situacion-texto">Esperando al celular</span></p>
+    <div class="opciones">
+      <button class="opcion" data-tinta id="admin" aria-pressed="false"><span id="admin-texto">Controlar todo</span></button>
+      <button class="opcion" data-tinta id="arranque" aria-pressed="false"><span id="arranque-texto">Iniciar con Windows</span></button>
+      <button class="opcion" data-tinta id="apagar">Apagar control</button>
+    </div>
+  </div>
+</main>
+<div class="desfile" id="desfile"></div>
+<script type="module" src="panel.js"></script>
+</body>
+</html>
