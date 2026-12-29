@@ -243,3 +243,46 @@ class Mouse:
 
     def rueda(self, cantidad):
         self._enviar(RUEDA, datos=cantidad)
+
+
+# ---------------------------------------------------------------- teclado
+
+
+class Teclado:
+    SOLTAR, UNICODE, EXTENDIDA = 0x0002, 0x0004, 0x0001
+    MODIFICADORES = {"ctrl": 0x11, "shift": 0x10, "alt": 0x12, "win": 0x5B}
+    TECLAS = {
+        "enter": 0x0D, "borrar": 0x08, "tab": 0x09, "esc": 0x1B, "espacio": 0x20,
+        "izquierda": 0x25, "arriba": 0x26, "derecha": 0x27, "abajo": 0x28,
+        "supr": 0x2E, "inicio": 0x24, "fin": 0x23, "repag": 0x21, "avpag": 0x22,
+        "volmas": 0xAF, "volmenos": 0xAE, "silencio": 0xAD,
+        "siguiente": 0xB0, "anterior": 0xB1, "reproducir": 0xB3,
+        **{f"f{n}": 0x6F + n for n in range(1, 13)},
+        **{c: ord(c.upper()) for c in "abcdefghijklmnopqrstuvwxyz0123456789"},
+    }
+    EXTENDIDAS = {0x5B, 0xAD, 0xAE, 0xAF, 0xB0, 0xB1, 0xB3, *range(0x21, 0x29), 0x2E}
+
+    @staticmethod
+    def _enviar(teclas):
+        if not teclas:
+            return
+        eventos = (INPUT * len(teclas))()
+        for evento, (vk, scan, flags) in zip(eventos, teclas):
+            evento.type = 1
+            evento.u.ki = KEYBDINPUT(vk, scan, flags, 0, 0)
+        user32.SendInput(len(eventos), eventos, ctypes.sizeof(INPUT))
+
+    def _vk(self, vk, soltar=False):
+        flags = (self.SOLTAR if soltar else 0) | (self.EXTENDIDA if vk in self.EXTENDIDAS else 0)
+        return vk, user32.MapVirtualKeyW(vk, 0), flags
+
+    def tecla(self, nombre, modificadores=()):
+        vk = self.TECLAS.get(nombre)
+        if vk is None:
+            return
+        mods = [self.MODIFICADORES[m] for m in modificadores if m in self.MODIFICADORES]
+        self._enviar(
+            [self._vk(m) for m in mods]
+            + [self._vk(vk), self._vk(vk, True)]
+            + [self._vk(m, True) for m in reversed(mods)]
+        )
