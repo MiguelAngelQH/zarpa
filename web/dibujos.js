@@ -359,3 +359,213 @@ class Lienzo {
     c.restore();
   }
 }
+
+// ---------------------------------------------------------------- paisaje con el protagonista
+
+const ESCENA_INICIAL = () => ({ x: 0, mx: 0, my: 0, ox: 0, oy: 0, dir: 1, fase: 0, anda: 0, y: 0, vy: 0, golpe: 0, giro: 0, suelo: 0, t: 0, dormido: false, motas: [], ojos: [] });
+export class Escena extends Lienzo {
+  constructor(lienzo, medida, { corre = false, vacia = false, horizonte = 0.74, sol = 0.5 } = {}) {
+    super(lienzo, medida);
+    Object.assign(this, ESCENA_INICIAL(), { corre, vacia, horizonte, sol });
+    this.medir();
+    this.redibujar();
+  }
+
+  mirar(x, y) { this.ox = x; this.oy = y; }
+  dormir(si) { this.dormido = si; }
+  saltar() {
+    if (this.dormido || quieto.matches) return;
+    this.vy = this.impulso(500);
+    this.corazones(5);
+  }
+  // Se aplasta contra el borde de la pantalla.
+  chocar() { if (!this.dormido) this.golpe = 1.1; }
+  girar() {
+    if (this.dormido || quieto.matches) return;
+    this.vy = this.impulso(420);
+    this.giro = 0.001;
+  }
+  corazones(n) {
+    for (let i = 0; i < n; i++) this.motas.push({ x: (Math.random() - 0.5) * 60, y: 90 + Math.random() * 40, vx: (Math.random() - 0.5) * 190, vy: 70 + Math.random() * 90, v: 1, a: (Math.random() - 0.5) * 0.7, s: i });
+  }
+  // Impulso para no salirse del cuadro.
+  impulso(max) {
+    const e = this.escala(), aire = (this.H * this.horizonte) / e - 160;
+    return Math.min(max, Math.sqrt(3500 * Math.max(aire, 26)));
+  }
+  escala() { return Math.min((this.H * 0.68) / 175, (this.W * 0.6) / 175); }
+
+  avanzar(dt) {
+    this.t += dt;
+    const ox = this.corre ? 0.75 : this.ox, oy = this.corre ? Math.sin(this.t) * 0.3 : this.oy;
+    this.mx += (Math.abs(ox) - this.mx) * 0.55;
+    this.my += (oy - this.my) * 0.55;
+    if (Math.abs(ox) > 0.12) this.dir = Math.sign(ox);
+    const fuerza = this.dormido ? 0 : Math.min(Math.hypot(ox, oy) * 1.5, 1);
+    this.anda += (fuerza - this.anda) * 0.5;
+    if (this.anda < 0.06) this.anda = 0;
+    this.fase += dt * (5 + this.anda * 13);
+    this.suelo -= this.dir * this.anda * dt * 190;
+    if (this.vy || this.y > 0) {
+      this.y += this.vy * dt;
+      this.vy -= 1750 * dt;
+      if (this.y <= 0) { this.y = this.vy = 0; this.golpe = 1; }
+    } else this.golpe *= 0.35;
+    if (this.giro) { this.giro += dt * 14; if (this.giro > Math.PI * 2) this.giro = 0; }
+    for (const m of this.motas) { m.x += m.vx * dt; m.y += m.vy * dt; m.vx *= 0.88; m.vy = m.vy * 0.86 - 9; m.v -= dt * 0.9; }
+    this.motas = this.motas.filter((m) => m.v > 0);
+  }
+
+  medir() {
+    super.medir();
+    this.fondos = [];
+    this.ojos = [];
+  }
+
+  // El fondo se pinta una vez en tres versiones y se alternan.
+  fondo(k) {
+    if (this.fondos[k]) return this.fondos[k];
+    const { W, H } = this, h = H * this.horizonte;
+    const lienzo = nuevoLienzo(this.lienzo.width, this.lienzo.height);
+    // En memoria, igual que el lienzo visible: mezclarlo con la gráfica es lento
+    // y puede dejar cuadros vacíos.
+    const c = lienzo.getContext('2d', { willReadFrequently: true });
+    c.scale(this.dpr, this.dpr);
+    const l = new Lapiz(c, k);
+    if (PUNTO) this.cieloRetro(c, l, W, H, h);
+    else { c.fillStyle = '#fffaf0'; c.fillRect(0, 0, W, H); }
+    this.mural(c, k, W, h);
+    return (this.fondos[k] = lienzo);
+  }
+
+  // Noche cuadriculada con sol a franjas, como póster synthwave.
+  cieloRetro(c, l, W, H, h) {
+    c.fillStyle = '#101040';
+    c.fillRect(0, 0, W, H);
+    c.fillStyle = '#251a63';
+    for (let x = 12; x < W; x += 24) c.fillRect(x, 0, 3, H);
+    for (let y = 12; y < H; y += 24) c.fillRect(0, y, W, 3);
+    const r = Math.min(W * 0.36, h * 0.6), cx = W * this.sol, cy = h - r * 0.55;
+    // Estallido con trama de puntos
+    const picos = Array.from({ length: 26 }, (_, i) => { const a = (i / 26) * Math.PI * 2, q = r * (i % 2 ? 1.08 : 1.42 + azar(i) * 0.2); return [cx + Math.cos(a) * q, cy + Math.sin(a) * q]; });
+    l.llenar(picos, '#5b3aa6');
+    c.save(); c.clip(); c.fillStyle = '#3b2483';
+    for (let y = 0; y < h; y += 6) for (let x = (y % 12 ? 6 : 0); x < W; x += 12) c.fillRect(x, y, 3, 3);
+    c.restore();
+    c.save();
+    c.beginPath(); c.arc(cx, cy, r, 0, 7); c.clip();
+    c.fillStyle = '#f7b538'; c.fillRect(0, 0, W, cy - r * 0.35);
+    c.fillStyle = '#ffa65c'; c.fillRect(0, cy - r * 0.35, W, r * 0.35);
+    c.fillStyle = '#f47a2c'; c.fillRect(0, cy, W, h);
+    c.fillStyle = '#3b2483';
+    for (let i = 0; i < 5; i++) c.fillRect(0, cy - r * 0.12 + i * r * 0.19, W, 3 + i * 3);
+    c.restore();
+    for (let i = 0; i < 8; i++) {
+      const x = Math.round((W * (azar(i + 11) * 0.8 + i)) / 8 / 3) * 3, y = Math.round((h * (0.05 + azar(i + 71) * 0.42)) / 3) * 3, t = i % 3 ? 3 : 6;
+      if (Math.hypot(x - cx, y - cy) < r * 1.5) continue;
+      c.fillStyle = i % 2 ? '#f3dfb3' : '#f7b538';
+      c.fillRect(x - t, y, t * 2 + 3, 3); c.fillRect(x, y - t, 3, t * 2 + 3);
+    }
+  }
+
+  // El protagonista corre sobre un teclado beige gigante.
+  teclado(c, l, W, H, h) {
+    c.fillStyle = '#0a0a24'; c.fillRect(0, h - 3, W, H - h + 3);
+    c.fillStyle = '#d3bd8c'; c.fillRect(0, h, W, H - h);
+    c.fillStyle = '#f3dfb3'; c.fillRect(0, h, W, 3);
+    const alto = Math.max(H - h, 30), t = Math.max(Math.round((alto * 0.5) / 3) * 3, 18), s = Math.round(this.suelo / 3) * 3;
+    for (let f = 0; f < 3; f++) {
+      const y = h + 9 + f * (t + 3);
+      for (let i = -1; i < W / (t + 6) + 1; i++) {
+        const x = i * (t + 6) + (((s + f * 9) % (t + 6)) + t + 6) % (t + 6);
+        c.fillStyle = '#0a0a24'; c.fillRect(x - 3, y - 3, t + 6, t + 3);
+        c.fillStyle = '#a8926a'; c.fillRect(x, y, t, t - 3);
+        c.fillStyle = '#f3dfb3'; c.fillRect(x, y, t - 3, t - 9);
+      }
+    }
+  }
+
+  // Mural de monstruitos encajados. Cada versión los dibuja en otra pose, así
+  // todo el muro baila; las pupilas se pintan aparte porque te siguen.
+  mural(c, k, W, h) {
+    const filas = PUNTO ? 1 : Math.max(Math.round(h / 74), 2), alto = PUNTO ? Math.min(h * 0.46, 105) : h / filas, ojos = (this.ojos[k] = []);
+    for (let f = 0; f < filas; f++) {
+      const piso = PUNTO ? h : h - (filas - 1 - f) * alto + 3;
+      let x = -14 - azar(f + 2) * 24;
+      for (let i = 0; x < W + 10; i++) {
+        const s = f * 31 + i * 7 + 4, a = alto * (0.62 + azar(s) * 0.62), e = alto / 118;
+        const baile = Math.sin((k / 4) * Math.PI * 2 + i * 1.7 + f), d = ficha(s, a / e - 13, 106 - (f % 2 ? azar(s + 1) * 8 : 0));
+        if (PUNTO) { const color = [CIAN, NARANJA, '#7a4fd0', HUESO, AMARILLO][(i * 2 + f) % 5]; d.color = () => color; }
+        const local = [];
+        c.save();
+        c.translate(x + a / 2, piso);
+        c.scale(e, e * (1 + baile * 0.035));
+        bicho(new Lapiz(c, k, PUNTO ? 1 : 0.95, e), { ojos: local, ala: 0.5 + baile * 0.4, inclina: baile * 0.025, fase: 0 }, d);
+        c.restore();
+        for (const o of local) ojos.push([x + a / 2 + o[0] * e, piso + o[1] * e * (1 + baile * 0.035), o[2] * e, s]);
+        x += a;
+      }
+    }
+  }
+
+  // Suelo de rocas negras talladas.
+  rocas(c, l, W, H, h) {
+    const ancho = Math.max(W / 5, 60), n = Math.ceil(W / ancho) + 2, base = Math.floor(this.suelo / ancho), resto = this.suelo - base * ancho;
+    for (let i = -1; i < n; i++) {
+      const s = ((i - base) % 40) + 60, x = i * ancho + resto, a = (H - h) * (0.25 + azar(s) * 0.75);
+      l.n = 300 + ((s * 7) % 90);
+      l.llenar([[x - 12, H], [x - 6, h + 3], [x + ancho * 0.22, h - a * 0.55], [x + ancho * 0.52, h - a * 0.3], [x + ancho * 0.74, h - a * 0.75 * azar(s + 5)], [x + ancho + 10, h + 4], [x + ancho + 12, H]], TINTA);
+      l.linea([[x + ancho * 0.22, h - a * 0.5], [x + ancho * 0.34, h + 6], [x + ancho * 0.2, h + (H - h) * 0.55]], 2.6, '#5d5650', { recto: true });
+      l.linea([[x + ancho * 0.52, h - a * 0.25], [x + ancho * 0.66, h + 9], [x + ancho * 0.9, h + 15]], 2.2, '#5d5650', { recto: true });
+    }
+  }
+
+  pintar(c) {
+    if (!this.motas) return;
+    const { W, H } = this, h = H * this.horizonte, l = new Lapiz(c, this.hervor);
+    const k = (this.n >> 1) % 4;
+    c.drawImage(this.fondo(k), 0, 0, W, H);
+    for (const [x, y, q, s] of this.ojos[k]) {
+      if (this.dormido || (this.t + s * 0.37) % 4.3 < 0.17) { // ojo cerrado
+        l.mancha(aro(x, y, q * 0.98, q, 9), PUNTO ? '#d3bd8c' : '#e8dfcc', 0, 0);
+        l.linea([[x - q * 0.9, y], [x, y + q * 0.3], [x + q * 0.9, y]], 3);
+      } else l.mancha(aro(x + this.dir * this.mx * q * 0.55, y + this.my * q * 0.55, q * 0.36, q * 0.38, 7), TINTA, 0, 0);
+    }
+
+    (PUNTO ? this.teclado : this.rocas).call(this, c, l, W, H, h);
+    if (this.vacia) return;
+
+    const e = this.escala();
+    const destino = this.corre ? 0 : this.dir * this.mx * W * 0.13;
+    this.x += (destino - this.x) * 0.4;
+    const px = W / 2 - 6 * this.dir * e + this.x, base = h + (H - h) * (PUNTO ? 0.5 : 0.34);
+    const aire = this.y > 2;
+    const sombra = 48 * e * (1 - Math.min(this.y / 260, 0.6));
+    l.mancha(aro(px, base + 1, sombra, 7 * e, 9), PUNTO ? '#a8926a' : '#38332f', 0, 0);
+
+    const golpe = this.golpe > 0.05 ? this.golpe : 0;
+    const aliento = this.dormido ? Math.sin(this.t * 2.4) * 0.035 : this.anda ? 0 : Math.sin(this.t * 3.4) * 0.014;
+    const ciclo = this.t % 3.7;
+    this.personaje(con(HEROE), px, base - this.y * e, e, this.dir, {
+      fase: this.fase,
+      anda: this.anda,
+      inclina: this.dormido ? 0 : this.anda * 0.13,
+      mx: this.mx,
+      my: this.my,
+      ala: aire ? 0.95 : this.dormido ? -0.2 : this.anda * 0.8,
+      risa: aire || this.anda > 0.75 ? 1 : 0,
+      parpadeo: ciclo < 0.16 || (ciclo > 0.32 && ciclo < 0.44) ? 1 : 0,
+      dormido: this.dormido,
+      aire,
+    }, 1, 1 + golpe * 0.2 - aliento * 0.5, 1 - golpe * 0.24 + aliento, this.giro);
+
+    if (this.dormido) for (let i = 0; i < 3; i++) {
+      const v = (this.t * 0.45 + i / 3) % 1, t = (6 + v * 11) * e * 1.2, x = px + this.dir * (50 + v * 32 + Math.sin(v * 9) * 5) * e, y = base - (112 + v * 66) * e;
+      const z = [[x - t, y - t], [x + t, y - t], [x - t, y + t], [x + t, y + t]];
+      l.linea(z, PUNTO ? 9 : 13, PUNTO ? TINTA : '#fffaf0', { recto: true, amp: 0.7 });
+      l.linea(z, 4, PUNTO ? HUESO : TINTA, { recto: true, amp: 0.7 });
+    }
+    if (this.golpe > 0.3) for (const s of [-1, 1]) for (const k of [0, 1]) l.linea([[px + s * (58 + k * 6) * e, base - (4 + k * 15) * e], [px + s * (82 + k * 4) * e, base - (10 + k * 25) * e]], 4, HUESO);
+    for (const m of this.motas) l.girado(px + m.x * e * 1.6, base - (m.y + this.y * 0.4) * e, m.a, () => l.figura(corazon(0, 0, (8 + (m.s % 3) * 3) * e * (0.6 + m.v * 0.6)), '#ff3b4e', 3.4, { dx: 0, dy: 0 }));
+  }
+}
