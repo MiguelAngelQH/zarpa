@@ -565,6 +565,20 @@ class Servidor:
         if (DATOS / "skin.txt").exists():
             self.poner_skin((DATOS / "skin.txt").read_text("ascii").strip())
 
+    def poner_skin(self, skin):
+        if skin in SKINS and skin != self.skin:
+            self.skin = skin
+            (DATOS / "skin.txt").write_text(skin, "ascii")
+
+    async def vigilar(self):
+        self.vigia.empezar()
+        while self.canales:
+            for suceso in self.vigia.revisar():
+                await asyncio.gather(
+                    *(self._avisar(ws, suceso) for ws in list(self.canales)),
+                )
+            await asyncio.sleep(0.05)
+
     @staticmethod
     async def _mandar(ws, datos):
         try:
@@ -574,6 +588,15 @@ class Servidor:
 
     async def _avisar(self, ws, suceso):
         await self._mandar(ws, {"t": "v", "e": suceso})
+
+    def _oir_choques(self):
+        """El choque ocurre en el hilo del cursor; el aviso sale desde el de red."""
+        bucle = asyncio.get_running_loop()
+
+        async def avisar():
+            await asyncio.gather(*(self._avisar(ws, "borde") for ws in list(self.canales)))
+
+        self.mouse.al_chocar = lambda: asyncio.run_coroutine_threadsafe(avisar(), bucle)
 
     def _punto(self, d):
         x, y = (min(max(numero(d.get(k), 1), 0), 1) for k in ("x", "y"))
