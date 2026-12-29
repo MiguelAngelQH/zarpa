@@ -285,3 +285,46 @@ $('pausa').addEventListener('click', () => {
   pausar(!pausado);
   vibrar('toque');
 });
+
+// En modo táctil el visor es el panel de una laptop. En modo movimiento, tocarlo
+// solo hace saltar al monstruito: así no se pausa sin querer al agarrar el celular.
+{
+  const visor = $('escena'), dedos = new Map();
+  let inicio = 0, recorrido = 0, maximo = 0;
+  visor.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    visor.setPointerCapture(e.pointerId);
+    if (!dedos.size) { inicio = performance.now(); recorrido = maximo = 0; frenarRueda(); }
+    dedos.set(e.pointerId, [e.clientX, e.clientY]);
+    maximo = Math.max(maximo, dedos.size);
+  });
+  visor.addEventListener('pointermove', (e) => {
+    const p = dedos.get(e.pointerId);
+    if (!p) return;
+    const dx = e.clientX - p[0], dy = e.clientY - p[1];
+    p[0] = e.clientX;
+    p[1] = e.clientY;
+    recorrido += Math.hypot(dx, dy);
+    if (ajustes.modo !== 'tactil' || recorrido < 5) return;
+    if (dedos.size > 1) { arrastrarRueda((dy / dedos.size) * 4); return; }
+    if (maximo > 1) return;
+    const k = (ajustes.sensibilidad / 28) * (1.3 + Math.min(Math.hypot(dx, dy) / 12, 1.4));
+    empujar(dx * k, dy * k);
+    texturaDeArrastre(dx * k, dy * k);
+    miraX += dx * 1.4;
+    miraY += dy * 1.4;
+  });
+  const fin = (e) => {
+    if (!dedos.delete(e.pointerId) || dedos.size) return;
+    if (maximo > 1 && recorrido > 14 && ajustes.modo === 'tactil') { lanzarRueda(); return; }
+    if (e.type !== 'pointerup' || recorrido > 14 || performance.now() - inicio > 350) return;
+    if (ajustes.modo !== 'tactil') { vibrar('toque'); if (!pausado) heroe.hacer('saltar'); return; }
+    const b = maximo > 1 ? 'r' : 'l';
+    vibrar(b === 'l' ? 'izquierdo' : 'derecho');
+    enviar({ t: 'b', b, d: 1 });
+    enviar({ t: 'b', b, d: 0 });
+    if (b === 'l') celebrar(); else heroe.hacer('girar');
+  };
+  visor.addEventListener('pointerup', fin);
+  visor.addEventListener('pointercancel', fin);
+}
