@@ -104,3 +104,37 @@ function reaccionar(suceso) {
   else if (suceso === 'cambio' || suceso === 'maximiza' || suceso === 'restaura') desfile.hacer('saltar');
 }
 function celebrar() { heroe.hacer('saltar'); desfile.hacer('saltar'); }
+
+// ---------------------------------------------------------------- cursor
+
+let pendX = 0, pendY = 0, ultimoEnvio = 0;
+
+function empujar(dx, dy) {
+  pendX += dx;
+  pendY += dy;
+  const ahora = performance.now();
+  if (ahora - ultimoEnvio < 7) return;
+  if (canal?.readyState !== WebSocket.OPEN) { pendX = pendY = 0; return; }
+  if (canal.bufferedAmount > 1500 || Math.hypot(pendX, pendY) < 0.05) return;
+  enviar({ t: 'm', x: +pendX.toFixed(2), y: +pendY.toFixed(2) });
+  pendX = pendY = 0;
+  ultimoEnvio = ahora;
+}
+
+let miraX = 0, miraY = 0;
+let tocandoHasta = 0; // mientras tocas la pantalla en vivo, el giro no estorba
+
+const movimiento = new Movimiento((gx, gy) => {
+  if (ajustes.modo !== 'movimiento' || pausado || performance.now() < tocandoHasta) return;
+  const dx = gx * ajustes.sensibilidad, dy = gy * ajustes.sensibilidad;
+  miraX += dx * 0.35;
+  miraY += dy * 0.35;
+  if (ancla.activa) {
+    ancla.x += dx;
+    ancla.y += dy;
+    if (performance.now() < ancla.vence && Math.hypot(ancla.x, ancla.y) < 16) return;
+    ancla.activa = false;
+  }
+  empujar(dx, dy);
+  texturaDeArrastre(dx, dy);
+});
