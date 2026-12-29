@@ -110,3 +110,40 @@ for _nombre in ("IsWindow", "IsIconic", "IsZoomed", "IsWindowVisible"):
     getattr(user32, _nombre).argtypes = (wintypes.HWND,)
 ENUMERAR = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 user32.EnumWindows.argtypes = (ENUMERAR, wintypes.LPARAM)
+
+
+class Mouse:
+    """Mueve el cursor de forma continua en su propio hilo.
+
+    Las órdenes del celular llegan por WiFi a ritmo irregular, a veces en tandas.
+    Aplicarlas tal cual se ve a tirones, así que cada desplazamiento se reparte en
+    pasos de pocos milisegundos según el ritmo con que están llegando.
+    """
+
+    PASO = 0.004
+
+    def __init__(self):
+        self.x = self.y = 0.0
+        self.puesto = None
+        self.borde = False
+        self.al_chocar = None
+        self.falta_x = self.falta_y = 0.0
+        self.ritmo = 0.016
+        self.llegada = 0.0
+        self.despierto = 0.0
+        self.candado = threading.RLock()
+        self.hay = threading.Event()
+        threading.Thread(target=self._animar, daemon=True, name="cursor").start()
+
+    @staticmethod
+    def _enviar(flags, dx=0, dy=0, datos=0):
+        evento = INPUT(0)
+        evento.u.mi = MOUSEINPUT(dx, dy, datos & 0xFFFFFFFF, flags, 0, 0)
+        user32.SendInput(1, ctypes.byref(evento), ctypes.sizeof(INPUT))
+
+    @staticmethod
+    def posicion():
+        p = wintypes.POINT()
+        if not user32.GetCursorPos(ctypes.byref(p)):
+            return None
+        return p.x, p.y
