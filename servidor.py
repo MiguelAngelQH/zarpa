@@ -751,3 +751,24 @@ class Servidor:
         return ws
 
     # ---- panel de la laptop
+
+    async def panel(self, request):
+        return web.FileResponse(WEB / "panel.html")
+
+    async def qr(self, request):
+        salida = io.BytesIO()
+        segno.make(f"{self.direccion}#k={self.clave}", error="m").save(
+            salida, kind="svg", border=0, dark="#111111", light=None, xmldecl=False, omitsize=True
+        )
+        return web.Response(body=salida.getvalue(), content_type="image/svg+xml")
+
+    async def estado(self, request):
+        return web.json_response(
+            {
+                "conectados": len(self.canales),
+                "skin": self.skin,
+                "arranque": Arranque.activo(),
+                "admin": es_admin(),
+                "codigo": hashlib.sha256(self.clave.encode()).hexdigest()[:10],
+            }
+        )
