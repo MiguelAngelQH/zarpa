@@ -713,3 +713,23 @@ for (const grupo of todos('[data-skins]')) {
   });
 }
 marcarSkin();
+
+// ---------------------------------------------------------------- inicio
+
+async function mantenerEncendida() {
+  try { await navigator.wakeLock?.request('screen'); } catch { /* batería baja */ }
+}
+
+// Al volver a la app todo se rehace: Android pudo haber cortado lo que fuera.
+function volver() {
+  if (!iniciado || document.hidden) return;
+  mantenerEncendida();
+  movimiento.revisar();
+  if (canal?.readyState !== WebSocket.OPEN || performance.now() - ultimaSenal > 2500) { intentos = 0; conectar(); }
+  else if (verPantalla && !video) abrirPantalla();
+}
+document.addEventListener('visibilitychange', () => {
+  if (iniciado && document.hidden) cerrarPantalla();
+  volver();
+});
+for (const suceso of ['pageshow', 'focus', 'online']) addEventListener(suceso, volver);
