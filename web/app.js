@@ -445,3 +445,11 @@ $('pantalla').addEventListener('click', () => {
   if (verPantalla) abrirPantalla();
   else { cerrarPantalla(); ampliar(false); cuerpo.classList.remove('con-imagen'); }
 });
+
+function acercar(valor, c = cursor) {
+  zoom = limitar(valor, 1, 5);
+  centro = c;
+  $('zoom-texto').textContent = `${zoom < 1.05 ? 1 : +zoom.toFixed(1)}x`;
+  dibujar();
+}
+$('zoom').addEventListener('click', () => acercar(zoom < 1.5 ? 2 : zoom < 2.5 ? 3 : 1));
