@@ -772,3 +772,30 @@ class Servidor:
                 "codigo": hashlib.sha256(self.clave.encode()).hexdigest()[:10],
             }
         )
+
+@web.middleware
+async def solo_laptop(request, handler):
+    # El panel muestra la clave: se ignora cualquier nombre de host que no sea local.
+    if request.host.rsplit(":", 1)[0] not in ("127.0.0.1", "localhost"):
+        raise web.HTTPForbidden()
+    # Otra página abierta en la laptop no puede mandar esta cabecera.
+    if request.method == "POST" and request.headers.get("X-Panel") != "1":
+        raise web.HTTPForbidden()
+    return await handler(request)
+
+
+async def cabeceras(request, respuesta):
+    respuesta.headers["Cache-Control"] = "no-store"
+    respuesta.headers["X-Content-Type-Options"] = "nosniff"
+    respuesta.headers["Referrer-Policy"] = "no-referrer"
+    respuesta.headers["Content-Security-Policy"] = (
+        "default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' blob: data:; "
+        "style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
+    )
+
+
+def archivo(nombre):
+    async def servir(request):
+        return web.FileResponse(WEB / nombre)
+
+    return servir
