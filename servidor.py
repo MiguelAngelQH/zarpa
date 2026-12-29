@@ -418,9 +418,13 @@ class Captura:
     """Captura en un hilo propio, porque mss queda ligado al hilo que lo crea."""
 
     CALIDADES = {"rapida": (960, 50), "nitida": (1600, 72)}
+    FRESCO = 0.02  # segundos que un cuadro sirve para todos
 
     def __init__(self):
         self.hilo = ThreadPoolExecutor(1, thread_name_prefix="captura")
+        self.ultimas = {}  # calidad: (número, momento, cuadro, con qué se compara)
+        self.en_curso = {}
+        self.cuenta = 0
         self.mss = None
         self.monitor = {"left": 0, "top": 0, "width": 1, "height": 1}
 
@@ -472,9 +476,35 @@ class Captura:
             self.mss = None
             return None, None
 
-    async def tomar(self, calidad, anterior):
+    async def _renovar(self, calidad):
+        numero, _, viejo, anterior = self.ultimas.get(calidad, (0, 0, b"", None))
         bucle = asyncio.get_running_loop()
-        return await bucle.run_in_executor(self.hilo, self._tomar_seguro, calidad, anterior)
+        try:
+            cuadro, clave = await bucle.run_in_executor(self.hilo, self._tomar_seguro, calidad, anterior)
+            if cuadro is None:
+                self.ultimas.pop(calidad, None)
+                return
+            if cuadro:
+                self.cuenta += 1
+                numero = self.cuenta
+            self.ultimas[calidad] = numero, time.monotonic(), cuadro or viejo, clave
+        finally:
+            del self.en_curso[calidad]
+
+    async def tomar(self, calidad, visto):
+        """El cuadro actual y su número. Todos los que miran comparten la misma captura.
+
+        Vacío si es el que ya vio, None si no se pudo capturar.
+        """
+        ultima = self.ultimas.get(calidad)
+        if not ultima or time.monotonic() - ultima[1] > self.FRESCO:
+            if calidad not in self.en_curso:
+                self.en_curso[calidad] = asyncio.create_task(self._renovar(calidad))
+            await asyncio.shield(self.en_curso[calidad])
+            ultima = self.ultimas.get(calidad)
+        if not ultima:
+            return None, None
+        return (b"" if ultima[0] == visto else ultima[2]), ultima[0]
 
 
 # ---------------------------------------------------------------- red y claves
@@ -490,11 +520,66 @@ def ip_local():
             return None
 
 
+class BLOB(ctypes.Structure):
+    _fields_ = [("tamano", wintypes.DWORD), ("datos", ctypes.POINTER(ctypes.c_char))]
+
+
+def _dpapi(funcion, datos):
+    """Windows cifra con la cuenta del usuario: copiado a otra parte, no se puede leer."""
+    entrada = BLOB(len(datos), ctypes.cast(ctypes.create_string_buffer(datos, len(datos)), ctypes.POINTER(ctypes.c_char)))
+    salida = BLOB()
+    llamar = getattr(ctypes.WinDLL("crypt32", use_last_error=True), funcion)
+    if not llamar(ctypes.byref(entrada), None, None, None, None, 1, ctypes.byref(salida)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        return ctypes.string_at(salida.datos, salida.tamano)
+    finally:
+        ctypes.windll.kernel32.LocalFree(ctypes.cast(salida.datos, ctypes.c_void_p))
+
+
+def guardar_secreto(nombre, secreto):
+    guardar_entero(DATOS / nombre, _dpapi("CryptProtectData", secreto.encode()))
+
+
+def leer_secreto(nombre):
+    """El secreto, o vacío si no está o lo cifró otra cuenta."""
+    try:
+        return _dpapi("CryptUnprotectData", (DATOS / nombre).read_bytes()).decode()
+    except (OSError, ValueError):
+        return ""
+
+
+def cerrar_carpeta():
+    """Que solo entren este usuario, los administradores y Windows."""
+    sistema = Path(os.environ["SystemRoot"]) / "System32"
+
+    def correr(*orden):
+        return subprocess.run(orden, capture_output=True, timeout=10, creationflags=subprocess.CREATE_NO_WINDOW)
+
+    try:
+        salida = correr(sistema / "whoami.exe", "/user", "/fo", "csv", "/nh").stdout
+        sid = salida.decode("ascii", "ignore").rsplit('"', 2)[1]
+        if not sid.startswith("S-1-"):
+            return False
+        permisos = [f"*{quien}:(OI)(CI)F" for quien in (sid, "S-1-5-18", "S-1-5-32-544")]
+        # Todos, usuarios autentificados, usuarios e invitados: por si alguien les dio acceso directo.
+        ajenos = ("*S-1-1-0", "*S-1-5-11", "*S-1-5-32-545", "*S-1-5-32-546")
+        return correr(sistema / "icacls.exe", DATOS, "/inheritance:r", "/remove", *ajenos, "/grant:r", *permisos).returncode == 0
+    except (OSError, IndexError, subprocess.SubprocessError):
+        return False  # por ejemplo, un disco que no maneja permisos
+
+
 def guardar_entero(archivo, datos):
     """Escribe al lado y reemplaza: un corte de luz no deja el archivo a medias."""
     nuevo = archivo.with_suffix(".nuevo")
     nuevo.write_bytes(datos)
-    os.replace(nuevo, archivo)
+    for intento in range(5):
+        try:
+            return os.replace(nuevo, archivo)
+        except PermissionError:  # un antivirus lo está mirando
+            if intento == 4:
+                raise
+            time.sleep(0.02)
 
 
 def huella(secreto):
@@ -572,8 +657,10 @@ class Dispositivos:
 
     def anotar(self, quien):
         if quien in self.lista:
-            self.lista[quien]["visto"] = self.reloj()
-            self.guardar()
+            antes, ahora = self.lista[quien]["visto"], self.reloj()
+            self.lista[quien]["visto"] = ahora
+            if abs(ahora - antes) > 60:  # reconectar sin parar no debe castigar el disco
+                self.guardar()
 
     def quitar(self, quien):
         if self.lista.pop(quien, None):
@@ -614,7 +701,18 @@ class Freno:
 
 
 def cargar_certificado(ip):
+    """Certificado, llave y la contraseña con que está cifrada la llave."""
     cert_pem, llave_pem = DATOS / "cert.pem", DATOS / "llave.pem"
+
+    def guardar_llave(llave):
+        contrasena = secrets.token_urlsafe(32)
+        guardar_secreto("llave.dat", contrasena)
+        cifrado = serialization.BestAvailableEncryption(contrasena.encode())
+        guardar_entero(
+            llave_pem, llave.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, cifrado)
+        )
+        return contrasena
+
     ahora = datetime.datetime.now(datetime.timezone.utc)
     if cert_pem.exists() and llave_pem.exists():
         try:
@@ -623,8 +721,13 @@ def cargar_certificado(ip):
             ips = nombres.get_values_for_type(x509.IPAddress)
             vence = cert.not_valid_after_utc
             if ipaddress.ip_address(ip) in ips and vence > ahora + datetime.timedelta(days=7):
-                return cert_pem, llave_pem
-        except (ValueError, x509.ExtensionNotFound):
+                crudo, contrasena = llave_pem.read_bytes(), leer_secreto("llave.dat")
+                cifrada = b"ENCRYPTED" in crudo
+                llave = serialization.load_pem_private_key(crudo, contrasena.encode() if cifrada else None)
+                if llave.public_key() == cert.public_key():
+                    # La llave sin cifrar de versiones anteriores se cifra sin cambiar el certificado.
+                    return cert_pem, llave_pem, contrasena if cifrada else guardar_llave(llave)
+        except (OSError, ValueError, TypeError, x509.ExtensionNotFound):
             pass
 
     llave = ec.generate_private_key(ec.SECP256R1())
@@ -642,15 +745,9 @@ def cargar_certificado(ip):
         .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), False)
         .sign(llave, hashes.SHA256())
     )
-    cert_pem.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
-    llave_pem.write_bytes(
-        llave.private_bytes(
-            serialization.Encoding.PEM,
-            serialization.PrivateFormat.PKCS8,
-            serialization.NoEncryption(),
-        )
-    )
-    return cert_pem, llave_pem
+    contrasena = guardar_llave(llave)
+    guardar_entero(cert_pem, cert.public_bytes(serialization.Encoding.PEM))
+    return cert_pem, llave_pem, contrasena
 
 
 # ---------------------------------------------------------------- servidor
@@ -712,7 +809,27 @@ def abrir_como_admin():
     return abrir(None, "runas", PROGRAMA[0], orden, str(RAIZ), 0) > 32
 
 
+class Ritmo:
+    """Frena al que manda de más, para que los otros celulares sigan fluidos."""
+
+    POR_SEGUNDO = 400  # el movimiento usa unos 120
+
+    def __init__(self):
+        self.desde, self.van = time.monotonic(), 0
+
+    async def paso(self):
+        self.van += 1
+        pasado = time.monotonic() - self.desde
+        if pasado >= 1:
+            self.desde, self.van = time.monotonic(), 1
+        elif self.van > self.POR_SEGUNDO:
+            await asyncio.sleep(1 - pasado)
+        elif self.van % 20 == 0:
+            await asyncio.sleep(0)  # deja pasar a los demás
+
+
 class Servidor:
+    MIRANDO = 4  # celulares que pueden ver la pantalla a la vez
     POR_CELULAR = 4  # conexiones a la vez: control y pantalla, con margen al reconectar
 
     def __init__(self, direccion, dispositivos, pase, mouse=None, teclado=None):
@@ -721,6 +838,7 @@ class Servidor:
         self.pase = pase
         self.freno = Freno()
         self.abiertos = {}  # conexión: (id del celular, pedido)
+        self.miran = {}  # id del celular: su conexión de pantalla
         self.al_vincular = None
         self.mouse = mouse or Mouse()
         self.teclado = teclado or Teclado()
@@ -849,6 +967,7 @@ class Servidor:
             return web.Response(status=403)
         presionados = set()
         tareas = []
+        ritmo = Ritmo()
         self.canales.add(ws)
         if self.tarea_vigia is None or self.tarea_vigia.done():
             self.tarea_vigia = asyncio.create_task(self.vigilar())
@@ -873,6 +992,9 @@ class Servidor:
                     break
                 if msg.type != WSMsgType.TEXT:
                     continue
+                await ritmo.paso()
+                if ws not in self.abiertos:  # lo desconectaron mientras esperaba
+                    break
                 d = leer_mensaje(msg.data)
                 tipo = d.get("t")
                 if tipo == "e":
@@ -921,7 +1043,17 @@ class Servidor:
         ws = await self._abrir(request)
         if ws is None:
             return web.Response(status=403)
+        quien = self.abiertos[ws][0]
+        vieja = self.miran.get(quien)
+        if vieja is None and len(self.miran) >= self.MIRANDO:
+            self._soltar(ws)
+            await self._cortar(ws, request, 4002)
+            return ws
+        self.miran[quien] = ws
+        if vieja in self.abiertos:  # el mismo celular volvió a abrirla
+            asyncio.ensure_future(self._cortar(vieja, self.abiertos.pop(vieja)[1], 1000))
         estado = {"calidad": "rapida"}
+        ritmo = Ritmo()
         # Hasta dos cuadros en camino: aprovecha el WiFi sin acumular retraso.
         libres = asyncio.BoundedSemaphore(2)
 
@@ -956,6 +1088,7 @@ class Servidor:
                     break
                 if msg.type != WSMsgType.TEXT:
                     continue
+                await ritmo.paso()
                 if msg.data == "ok":
                     try:
                         libres.release()
@@ -966,6 +1099,8 @@ class Servidor:
         finally:
             for tarea in tareas:
                 tarea.cancel()
+            if self.miran.get(quien) is ws:
+                del self.miran[quien]
             await asyncio.gather(*tareas, return_exceptions=True)
             self._soltar(ws)
         return ws
@@ -1128,9 +1263,10 @@ async def principal(opciones):
     """Mantiene la app encendida. Si cambia la red, vuelve a abrirse en la nueva."""
     asyncio.get_running_loop().set_exception_handler(errores)
     abrir = not opciones.sin_panel
-    (DATOS / "clave.txt").unlink(missing_ok=True)  # la clave única de la versión 1.0
+    for sobra in ("clave.txt", "pase.txt"):  # secretos sin cifrar de versiones anteriores
+        (DATOS / sobra).unlink(missing_ok=True)
     opciones.pase = secrets.token_urlsafe(24)
-    guardar_entero(DATOS / "pase.txt", opciones.pase.encode())
+    guardar_secreto("pase.dat", opciones.pase)
     while True:
         ip = "127.0.0.1" if opciones.prueba else (opciones.ip or ip_local())
         if not ip:
@@ -1249,22 +1385,15 @@ def rendir_siempre():
     sys.setswitchinterval(0.001)
 
 
-def pase_guardado():
-    try:
-        return (DATOS / "pase.txt").read_text("ascii").strip()
-    except OSError:
-        return ""
-
-
 def enlace_del_panel(extra=""):
-    return f"http://127.0.0.1:{PUERTO_PANEL}/entrar?p={pase_guardado()}{extra}"
+    return f"http://127.0.0.1:{PUERTO_PANEL}/entrar?p={leer_secreto("pase.dat")}{extra}"
 
 
 def pedir_al_panel(ruta):
     """Le habla a la copia que ya está abierta."""
     pedido = urllib.request.Request(
         f"http://127.0.0.1:{PUERTO_PANEL}/{ruta}",
-        data=b"", headers={"X-Panel": "1", "Cookie": f"zarpa={pase_guardado()}"}, method="POST",
+        data=b"", headers={"X-Panel": "1", "Cookie": f"zarpa={leer_secreto('pase.dat')}"}, method="POST",
     )
     try:
         with urllib.request.urlopen(pedido, timeout=4) as respuesta:
@@ -1280,6 +1409,7 @@ def esperar_cierre():
 
 
 def preparar():
+    cerrar_carpeta()
     if sys.stdout is None:  # sin consola: lo que haya que contar va a un archivo
         sys.stdout = sys.stderr = open(DATOS / "registro.txt", "w", encoding="utf8", buffering=1)
     rendir_siempre()
