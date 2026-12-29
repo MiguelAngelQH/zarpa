@@ -58,3 +58,66 @@ canvas { display: block; }
 h1, h2, .tecla, .principal, .equipo strong { font-family: var(--titulo); font-weight: 400; text-transform: uppercase; }
 [data-tema="retro"] :is(h1, h2, .tecla, .principal, .equipo strong) { -webkit-text-stroke: .028em currentColor; letter-spacing: .02em; }
 [data-tema="monstruos"] :is(h1, h2) { -webkit-mask: var(--grano); mask: var(--grano); }
+
+/* ---------- control ---------- */
+.control {
+  height: calc(100dvh - var(--teclado, 0px) - var(--escritura, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: max(14px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+}
+.inicio .control { visibility: hidden; }
+.barra { display: flex; align-items: center; gap: 12px; }
+.equipo { flex: 1; min-width: 0; }
+.equipo strong { display: block; font-size: 26px; line-height: 1; color: var(--dos); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.equipo span { display: block; margin-top: 2px; color: var(--texto); }
+.conectado .equipo span { color: var(--uno); }
+.redondo { width: 46px; height: 46px; display: grid; place-items: center; flex: none; }
+.redondo[aria-pressed="true"] { --cara: var(--dos); }
+
+.visor { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 7px; }
+.ventana { display: none; }
+[data-tema="retro"] .visor { padding: 0; }
+[data-tema="retro"] .ventana {
+  display: block; height: 34px; padding: 0 12px; line-height: 34px; font-size: 22px; color: var(--papel);
+  /* dos botones de ventana en píxeles, a la derecha */
+  background:
+    linear-gradient(var(--papel), var(--papel)) right 10px top 8px / 18px 18px no-repeat,
+    linear-gradient(var(--papel), var(--papel)) right 34px top 8px / 18px 18px no-repeat,
+    var(--barra);
+  border-bottom: 3px solid var(--tinta);
+}
+.escena { flex: 1; min-height: 0; position: relative; touch-action: none; }
+.paisaje { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pausa { min-height: 44px; display: grid; place-items: center; padding: 6px 10px; text-align: center; }
+[data-tema="retro"] .pausa { border-top: 3px solid var(--tinta); }
+[data-tema="monstruos"] .pausa { font: 400 13px/1.7 var(--nota); }
+
+.modos { display: flex; }
+.modos button { flex: 1; min-height: 46px; }
+[data-tema="retro"] .modos button { font-size: 23px; }
+.modos button[aria-pressed="true"] { background: var(--barra); color: var(--papel); }
+[data-tema="retro"] .modos button[aria-pressed="true"] { box-shadow: inset 3px 3px #0a0a2466; }
+[data-tema="monstruos"] .modos { padding: 6px; }
+[data-tema="monstruos"] .modos button { min-height: 40px; font: 400 21px/1 var(--titulo); text-transform: uppercase; }
+
+/* Los dibujos caminan sobre los botones del mouse. */
+.piso { flex: 0 0 40%; min-height: 200px; display: flex; flex-direction: column; }
+.desfile { position: relative; pointer-events: none; }
+.tira { position: absolute; left: 0; bottom: 0; width: 100%; height: 190%; }
+.piso .desfile { height: 76px; flex: none; margin-top: -8px; z-index: 1; }
+.mouse { flex: 1; min-height: 0; display: flex; gap: 14px; }
+.tecla { flex: 1; min-width: 0; padding: 14px 12px; font-size: clamp(20px, 6.6vw, 32px); line-height: .92; text-align: left; display: flex; align-items: flex-end; touch-action: none; }
+.izquierda { --cara: var(--uno); --borde: #f6ead0; }
+.derecha { --cara: var(--dos); --borde: #f6ead0; }
+.rueda { width: 56px; flex: none; padding: 9px; touch-action: none; }
+.rueda i { display: block; height: 100%; background: repeating-linear-gradient(var(--tinta) 0 6px, transparent 6px 15px) 0 var(--giro, 0px) / 100% 15px; }
+
+.skins { display: flex; gap: 14px; }
+.skins button { flex: 1; min-width: 0; padding: 5px 5px 7px; border: 4px solid transparent; font: 400 25px/1 var(--titulo); text-transform: uppercase; color: var(--tinta); }
+.skins img { display: block; width: 100%; aspect-ratio: 150 / 84; margin-bottom: 7px; border: 3px solid var(--tinta); }
+.skins button:first-child img { image-rendering: pixelated; }
+.skins button[aria-pressed="true"] { border-color: var(--tinta); background: var(--uno); }
+.tarjeta .skins { margin: -4px 0 18px; }
+.campo .skins { margin-top: 8px; }
