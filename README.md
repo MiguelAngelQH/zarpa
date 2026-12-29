@@ -72,7 +72,10 @@ Cerrar la ventana en la computadora no corta el control: Zarpa queda junto al re
 - **Cada código QR sirve una sola vez** y vence a los diez minutos. Una foto vieja del código no abre nada.
 - **Cada celular tiene su propia llave.** La computadora guarda solo una huella de ella, y te avisa cuando entra un celular nuevo.
 - **Dispositivos** muestra quién puede entrar. Al desconectar uno se corta en el momento y su llave deja de servir; los demás siguen igual.
-- Quien falla varias veces seguidas queda bloqueado un rato.
+- Quien falla varias veces seguidas queda bloqueado un rato, y quien manda mensajes de más se frena solo, sin afectar a los demás.
+- Hasta cuatro celulares pueden ver la pantalla a la vez.
+- **Los secretos se guardan cifrados** con tu cuenta de Windows, en una carpeta que otros usuarios de la computadora no pueden abrir.
+- Las librerías están fijadas con su versión y su huella, y GitHub las revisa cada semana en busca de fallas conocidas.
 - El panel de la computadora no se abre desde el celular ni desde otras páginas web.
 
 El certificado lo crea tu propia computadora, por eso el navegador avisa la primera vez. Acéptalo solo en tu red, justo después de escanear el código. Si el aviso vuelve a salir sin que hayas cambiado de red ni reinstalado Zarpa, no lo aceptes.
@@ -94,10 +97,12 @@ Las pruebas de seguridad están en `pruebas/` y se corren con `python -m unittes
 
 Con Python 3.12 o superior, ejecuta `permitir-red.bat` una vez y después `iniciar.bat`. Esa versión abre el panel en el navegador.
 
+Las librerías se declaran en `requirements.in`; los `requirements.txt` con versiones y huellas se generan con `pip-compile --generate-hashes`.
+
 Para armar la app y el instalador:
 
 ```powershell
-pip install -r requirements.txt -r escritorio/requirements.txt pyinstaller
+pip install --require-hashes -r escritorio/requirements.txt
 pyinstaller escritorio/zarpa.spec
 ISCC escritorio\zarpa.iss
 ```

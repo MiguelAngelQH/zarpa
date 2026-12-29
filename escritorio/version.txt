@@ -1,15 +1,15 @@
 VSVersionInfo(
-  ffi=FixedFileInfo(filevers=(1, 1, 0, 0), prodvers=(1, 1, 0, 0), mask=0x3F, flags=0, OS=0x40004, fileType=1, subtype=0),
+  ffi=FixedFileInfo(filevers=(1, 2, 0, 0), prodvers=(1, 2, 0, 0), mask=0x3F, flags=0, OS=0x40004, fileType=1, subtype=0),
   kids=[
     StringFileInfo([StringTable("0C0A04B0", [
       StringStruct("CompanyName", "ZAYNOK"),
       StringStruct("FileDescription", "Zarpa"),
-      StringStruct("FileVersion", "1.1.0"),
+      StringStruct("FileVersion", "1.2.0"),
       StringStruct("InternalName", "Zarpa"),
       StringStruct("LegalCopyright", "ZAYNOK"),
       StringStruct("OriginalFilename", "Zarpa.exe"),
       StringStruct("ProductName", "Zarpa"),
-      StringStruct("ProductVersion", "1.1.0"),
+      StringStruct("ProductVersion", "1.2.0"),
     ])]),
     VarFileInfo([VarStruct("Translation", [0x0C0A, 1200])]),
   ],
