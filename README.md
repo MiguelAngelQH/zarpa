@@ -5,7 +5,7 @@
 <h1 align="center">Zarpa</h1>
 
 <p align="center">
-  Mueve el celular en el aire y el cursor de tu laptop lo sigue.<br>
+  Mueve el celular en el aire y el cursor de tu computadora lo sigue.<br>
   Clics, teclado, pantalla en vivo y vibración, todo por WiFi y sin instalar nada en el celular.
 </p>
 
@@ -22,14 +22,14 @@
 ## Qué hace
 
 - **Apunta como con un control remoto.** Giras el celular y el cursor se mueve, fluido y sin cables.
-- **Muestra tu laptop en vivo.** Tócala en el celular: un toque es clic, mantener es clic derecho, deslizar desplaza y dos dedos acercan.
+- **Muestra tu computadora en vivo.** Tócala en el celular: un toque es clic, mantener es clic derecho, deslizar desplaza y dos dedos acercan.
 - **Escribe desde el celular.** Teclado completo, con Ctrl, Alt, Shift y Win.
 - **Atajos a un toque.** Música, volumen, copiar y pegar, ventanas y presentaciones.
 - **Se siente.** En Android, cada clic, ventana y aviso vibra distinto.
 - **Dos skins dibujadas a mano.** Retro y Monstruos, con personajes que caminan, saltan y te miran.
 
 <p align="center">
-  <img src="docs/pantalla.png" width="760" alt="La pantalla de la laptop en vivo dentro del celular, en horizontal">
+  <img src="docs/pantalla.png" width="760" alt="La pantalla de la computadora en vivo dentro del celular, en horizontal">
 </p>
 
 ## Instalación
@@ -37,7 +37,7 @@
 1. Descarga [Zarpa-Instalador.exe](https://github.com/MiguelAngelQH/zarpa/releases/latest/download/Zarpa-Instalador.exe) y ábrelo.
 2. El instalador no tiene firma digital, así que Windows puede mostrar un aviso azul. Toca **Más información** y luego **Ejecutar de todas formas**.
 3. Abre Zarpa desde el escritorio y escanea el código QR con el celular, conectado al mismo WiFi.
-4. El navegador del celular avisará que la conexión no es privada. Es normal: el certificado lo creó tu propia laptop. Toca **Avanzado** y luego **Continuar**.
+4. El navegador del celular avisará que la conexión no es privada. Es normal: el certificado lo creó tu propia computadora. Toca **Avanzado** y luego **Continuar**.
 
 Funciona en Windows 10 y 11 de 64 bits. En el celular solo hace falta un navegador; la vibración es solo para Android.
 
@@ -53,12 +53,12 @@ Funciona en Windows 10 y 11 de 64 bits. En el celular solo hace falta un navegad
 | Arrastrar | Mantener Clic izquierdo y mover |
 | Desplazar | Deslizar en la franja entre los dos clics |
 | Usarlo como panel táctil | Elegir Táctil. Dos dedos desplazan y dos toques juntos hacen clic derecho |
-| Ver la laptop | Botón del monitor. La lupa acerca y el otro botón amplía |
+| Ver la computadora | Botón del monitor. La lupa acerca y el otro botón amplía |
 | Escribir | Botón del teclado |
 | Cambiar skin, velocidad o vibración | Ajustes |
 | Dejar de usar un celular | Ajustes, Desconectar |
 
-Cerrar la ventana en la laptop no corta el control: Zarpa queda junto al reloj. Para apagarla, clic derecho en su ícono y **Apagar y salir**.
+Cerrar la ventana en la computadora no corta el control: Zarpa queda junto al reloj. Para apagarla, clic derecho en su ícono y **Apagar y salir**.
 
 <p align="center">
   <img src="docs/celular-retro.png" width="840" alt="Zarpa en el celular con la skin Retro">
@@ -68,14 +68,14 @@ Cerrar la ventana en la laptop no corta el control: Zarpa queda junto al reloj. 
 
 - Todo ocurre dentro de tu red local. No hay cuentas, servidores externos ni estadísticas.
 - La conexión va cifrada y el firewall solo acepta equipos de tu misma red.
-- El código QR contiene la clave de acceso. Quien lo tenga y esté en tu red puede controlar la laptop, así que no lo compartas.
+- El código QR contiene la clave de acceso. Quien lo tenga y esté en tu red puede controlar la computadora, así que no lo compartas.
 - **Desconectar** cambia la clave: los códigos y enlaces anteriores dejan de servir.
 
 ## Si algo falla
 
 - **El enlace no abre.** Revisa que ambos estén en el mismo WiFi. Las redes de invitados suelen impedir que los equipos se vean entre sí.
 - **Cambiaste de WiFi.** Escanea el código nuevo; la app se pasa sola a la red actual.
-- **El cursor no se mueve en ciertas ventanas.** Son programas abiertos como administrador. Toca **Controlar todo** en la laptop. Los avisos de permiso de Windows y la pantalla de bloqueo solo se manejan desde la laptop.
+- **El cursor no se mueve en ciertas ventanas.** Son programas abiertos como administrador. Toca **Controlar todo** en la computadora. Los avisos de permiso de Windows y la pantalla de bloqueo solo se manejan desde la computadora.
 - **No vibra.** Activa la vibración táctil en Android y apaga el ahorro de batería.
 
 ## Desde el código
