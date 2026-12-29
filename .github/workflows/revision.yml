@@ -1,0 +1,41 @@
+name: Revisión
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 12 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --require-hashes -r requirements.txt
+      - run: python -m unittest discover pruebas
+
+  dependencias:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pip-audit
+      # GHSA-rr9w-vmjp-9cg9: falla de Pillow en ImageMath con TIFF manipulados. Zarpa no usa
+      # ImageMath ni abre imágenes ajenas, y aún no hay versión corregida. Quitar cuando salga.
+      - run: pip-audit --require-hashes --disable-pip --ignore-vuln GHSA-rr9w-vmjp-9cg9 -r requirements.txt -r escritorio/requirements.txt
