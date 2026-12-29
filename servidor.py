@@ -1,4 +1,4 @@
-"""Control de la laptop desde el celular.
+"""Zarpa: controla la laptop desde el celular.
 
 Sirve dos cosas:
   * El control, por HTTPS en la red WiFi (el celular exige HTTPS para dar acceso
@@ -16,6 +16,7 @@ import io
 import ipaddress
 import json
 import math
+import os
 import secrets
 import socket
 import ssl
@@ -42,7 +43,12 @@ from PIL import Image
 
 RAIZ = Path(__file__).resolve().parent
 WEB = RAIZ / "web"
-DATOS = RAIZ / "datos"
+# Instalada, la app vive en Archivos de programa y ahí no se puede escribir.
+INSTALADA = getattr(sys, "frozen", False)
+DATOS = Path(os.environ["LOCALAPPDATA"]) / "Zarpa" if INSTALADA else RAIZ / "datos"
+# Cómo volver a abrirse, y con qué opciones al pasar a administrador.
+PROGRAMA = [str(Path(sys.prefix) / "Scripts" / "pythonw.exe"), str(RAIZ / "servidor.py")]
+AL_RELEVAR = ["--sin-panel", "--relevo"]
 PUERTO = 8443
 PUERTO_PANEL = 8765
 SKINS = ("retro", "monstruos")
@@ -552,7 +558,7 @@ class Arranque:
     """Iniciar con Windows, solo si el usuario lo activa en el panel."""
 
     CLAVE = r"Software\Microsoft\Windows\CurrentVersion\Run"
-    NOMBRE = "ControlDeLaptop"
+    NOMBRE = "Zarpa"
 
     @classmethod
     def activo(cls):
@@ -567,8 +573,7 @@ class Arranque:
     def poner(cls, si):
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, cls.CLAVE, 0, winreg.KEY_SET_VALUE) as clave:
             if si:
-                programa = Path(sys.prefix) / "Scripts" / "pythonw.exe"
-                orden = f'"{programa}" "{RAIZ / "servidor.py"}" --sin-panel'
+                orden = " ".join(f'"{parte}"' for parte in PROGRAMA) + " --sin-panel"
                 winreg.SetValueEx(clave, cls.NOMBRE, 0, winreg.REG_SZ, orden)
             else:
                 winreg.DeleteValue(clave, cls.NOMBRE)
@@ -583,12 +588,11 @@ def abrir_como_admin():
 
     Sin ellos, Windows ignora los clics y teclas que van a programas de administrador.
     """
-    programa = Path(sys.prefix) / "Scripts" / "pythonw.exe"
-    orden = subprocess.list2cmdline([str(RAIZ / "servidor.py"), *sys.argv[1:], "--sin-panel", "--relevo"])
+    orden = subprocess.list2cmdline([*PROGRAMA[1:], *sys.argv[1:], *AL_RELEVAR])
     abrir = ctypes.WinDLL("shell32").ShellExecuteW
     abrir.argtypes = [wintypes.HWND] + [wintypes.LPCWSTR] * 4 + [ctypes.c_int]
     abrir.restype = ctypes.c_size_t
-    return abrir(None, "runas", str(programa), orden, str(RAIZ), 0) > 32
+    return abrir(None, "runas", PROGRAMA[0], orden, str(RAIZ), 0) > 32
 
 
 class Servidor:
@@ -600,6 +604,7 @@ class Servidor:
         self.teclado = Teclado()
         self.apagar = asyncio.Event()
         self.pidiendo = False
+        self.al_mostrar = None
         self.captura = Captura()
         self.canales = set()
         self.vigia = Vigia()
@@ -821,7 +826,9 @@ class Servidor:
                 "skin": self.skin,
                 "arranque": Arranque.activo(),
                 "admin": es_admin(),
-                "codigo": hashlib.sha256(self.clave.encode()).hexdigest()[:10],
+                "ventana": bool(self.al_mostrar),
+                "guia": (DATOS / "guia.txt").exists(),
+                "codigo": hashlib.sha256((self.direccion + self.clave).encode()).hexdigest()[:10],
             }
         )
 
@@ -836,6 +843,16 @@ class Servidor:
             if aceptado:  # la copia nueva espera a que esta se cierre
                 asyncio.get_running_loop().call_later(0.3, self.apagar.set)
         return web.json_response({"aceptado": aceptado})
+
+    async def guia_vista(self, request):
+        (DATOS / "guia.txt").write_text("vista", "ascii")
+        return web.json_response({})
+
+    async def mostrar(self, request):
+        """La app ya estaba abierta: se muestra su ventana, si la tiene."""
+        if self.al_mostrar:
+            self.al_mostrar()
+        return web.json_response({"ventana": bool(self.al_mostrar)})
 
     async def cambiar_arranque(self, request):
         Arranque.poner(not Arranque.activo())
@@ -884,11 +901,13 @@ def mensaje(texto):
     if sys.stderr is not None and sys.stderr.isatty():
         print(texto)
     else:
-        user32.MessageBoxW(None, texto, "Control de la laptop", 0x40)
+        user32.MessageBoxW(None, texto, "Zarpa", 0x40)
 
 
 def ya_encendido():
     try:
+        # Si no hay nadie, Windows tarda dos segundos en decirlo: se espera menos.
+        socket.create_connection(("127.0.0.1", PUERTO_PANEL), timeout=0.3).close()
         with urllib.request.urlopen(f"http://127.0.0.1:{PUERTO_PANEL}/estado", timeout=2) as r:
             return b"conectados" in r.read()
     except OSError:
@@ -917,6 +936,7 @@ async def servir(opciones, ip, abrir):
     clave = cargar_clave()
     esquema = "http" if opciones.prueba else "https"
     servidor = Servidor(clave, f"{esquema}://{ip}:{PUERTO}/")
+    servidor.al_mostrar = opciones.al_mostrar
 
     contexto = None
     if not opciones.prueba:
@@ -931,7 +951,7 @@ async def servir(opciones, ip, abrir):
             web.get("/app.js", archivo("app.js")),
             web.get("/movimiento.js", archivo("movimiento.js")),
             web.get("/vibracion.js", archivo("vibracion.js")),
-            *[web.get(f"/{n}", archivo(n)) for n in ("dibujos.js", "animacion.js", "pintor.js")],
+            *[web.get(f"/{n}", archivo(n)) for n in ("dibujos.js", "animacion.js", "pintor.js", "guia.js")],
             web.static("/fuente", WEB / "fuente"),
             web.get("/estilo.css", archivo("estilo.css")),
             web.get("/control", servidor.control),
@@ -944,7 +964,7 @@ async def servir(opciones, ip, abrir):
         [
             web.get("/", servidor.panel),
             web.get("/panel.js", archivo("panel.js")),
-            *[web.get(f"/{n}", archivo(n)) for n in ("dibujos.js", "animacion.js", "pintor.js")],
+            *[web.get(f"/{n}", archivo(n)) for n in ("dibujos.js", "animacion.js", "pintor.js", "guia.js")],
             web.static("/fuente", WEB / "fuente"),
             web.get("/estilo.css", archivo("estilo.css")),
             web.get("/qr.svg", servidor.qr),
@@ -952,6 +972,8 @@ async def servir(opciones, ip, abrir):
             web.post("/arranque", servidor.cambiar_arranque),
             web.post("/apagar", servidor.apagar_todo),
             web.post("/admin", servidor.ser_admin),
+            web.post("/mostrar", servidor.mostrar),
+            web.post("/guia", servidor.guia_vista),
         ]
     )
 
@@ -969,6 +991,8 @@ async def servir(opciones, ip, abrir):
 
     direccion = f"http://127.0.0.1:{PUERTO_PANEL}/"
     print(f"Control encendido. Panel: {direccion}", flush=True)
+    if opciones.al_encender:
+        opciones.al_encender()
     if abrir:
         webbrowser.open(direccion)
     try:
@@ -1003,26 +1027,47 @@ def rendir_siempre():
     sys.setswitchinterval(0.001)
 
 
+def pedir_al_panel(ruta):
+    """Le habla a la copia que ya está abierta."""
+    pedido = urllib.request.Request(
+        f"http://127.0.0.1:{PUERTO_PANEL}/{ruta}", data=b"", headers={"X-Panel": "1"}, method="POST"
+    )
+    try:
+        with urllib.request.urlopen(pedido, timeout=4) as respuesta:
+            return json.load(respuesta)
+    except (OSError, ValueError):
+        return {}
+
+
+def esperar_cierre():
+    limite = time.monotonic() + 15
+    while ya_encendido() and time.monotonic() < limite:
+        time.sleep(0.3)
+
+
+def preparar():
+    if sys.stdout is None:  # sin consola: lo que haya que contar va a un archivo
+        sys.stdout = sys.stderr = open(DATOS / "registro.txt", "w", encoding="utf8", buffering=1)
+    rendir_siempre()
+
+
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Control de la laptop desde el celular")
+    parser = argparse.ArgumentParser(description="Zarpa: controla la laptop desde el celular")
     parser.add_argument("--ip", help="IP de la laptop, si la detectada no es la correcta")
     parser.add_argument("--sin-panel", action="store_true", help="no abrir el panel en el navegador")
     parser.add_argument("--prueba", action="store_true", help="solo en esta laptop y sin HTTPS")
     parser.add_argument("--relevo", action="store_true", help=argparse.SUPPRESS)
+    parser.set_defaults(al_encender=None, al_mostrar=None)
     argumentos = parser.parse_args()
     DATOS.mkdir(exist_ok=True)
     activar_dpi()
     if argumentos.relevo:  # esperar a que se cierre la copia sin permisos
-        limite = time.monotonic() + 15
-        while ya_encendido() and time.monotonic() < limite:
-            time.sleep(0.3)
+        esperar_cierre()
     if ya_encendido():
         if not argumentos.sin_panel:
             webbrowser.open(f"http://127.0.0.1:{PUERTO_PANEL}/")
         sys.exit()
-    if sys.stdout is None:  # sin ventana: lo que haya que contar va a un archivo
-        sys.stdout = sys.stderr = open(DATOS / "registro.txt", "w", encoding="utf8", buffering=1)
-    rendir_siempre()
+    preparar()
     try:
         asyncio.run(principal(argumentos))
     except KeyboardInterrupt:
