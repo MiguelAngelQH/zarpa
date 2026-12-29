@@ -300,3 +300,28 @@ class Teclado:
                 for (unidad,) in struct.iter_unpack("<H", crudo):
                     teclas += [(0, unidad, self.UNICODE), (0, unidad, self.UNICODE | self.SOLTAR)]
         self._enviar(teclas)
+
+
+# ---------------------------------------------------------------- pantalla
+
+
+class Captura:
+    """Captura en un hilo propio, porque mss queda ligado al hilo que lo crea."""
+
+    CALIDADES = {"rapida": (960, 50), "nitida": (1600, 72)}
+
+    def __init__(self):
+        self.hilo = ThreadPoolExecutor(1, thread_name_prefix="captura")
+        self.mss = None
+        self.monitor = {"left": 0, "top": 0, "width": 1, "height": 1}
+
+    def cursor(self):
+        pos, m = Mouse.posicion() or (0, 0), self.monitor
+        return struct.pack(
+            "<ff", (pos[0] - m["left"]) / m["width"], (pos[1] - m["top"]) / m["height"]
+        )
+
+    def punto(self, x, y):
+        """De una fracción de la imagen a píxeles de la laptop."""
+        m = self.monitor
+        return m["left"] + x * (m["width"] - 1), m["top"] + y * (m["height"] - 1)
