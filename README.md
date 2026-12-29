@@ -1,39 +1,99 @@
-# Control de la laptop desde el celular
+<p align="center">
+  <img src="docs/logo-retro.gif" width="720" alt="Zarpa: cinco monstruitos saltan sobre las letras del nombre">
+</p>
 
-Mueves el celular y se mueve el cursor de la laptop. También tiene clic izquierdo, clic derecho, rueda y la pantalla de la laptop en vivo. Todo por WiFi, sin instalar nada en el celular.
+<h1 align="center">Zarpa</h1>
 
-## Primera vez
+<p align="center">
+  Mueve el celular en el aire y el cursor de tu laptop lo sigue.<br>
+  Clics, teclado, pantalla en vivo y vibración, todo por WiFi y sin instalar nada en el celular.
+</p>
 
-1. Haz doble clic en `permitir-red.bat` y acepta el permiso de administrador. Abre el puerto 8443 del firewall solo para tu red local.
-2. Haz doble clic en `iniciar.bat`. Se abre una página con un código QR.
-3. Con el celular en el mismo WiFi, escanea el código y abre el enlace.
-4. El navegador avisará que la conexión no es privada. Es normal: el certificado lo creó tu laptop. Toca Avanzado y luego Continuar.
-5. Toca Empezar.
+<p align="center">
+  <a href="https://github.com/MiguelAngelQH/zarpa/releases/latest/download/Zarpa-Instalador.exe"><b>Descargar para Windows</b></a>
+  &nbsp;·&nbsp; <a href="#cómo-se-usa">Cómo se usa</a>
+  &nbsp;·&nbsp; <a href="#seguridad">Seguridad</a>
+</p>
 
-Después basta con abrir `iniciar.bat`. Queda funcionando sin ventana. Para apagarlo, usa el botón Apagar control de la página del QR (si la cerraste, abre `iniciar.bat` otra vez). Ahí también puedes activar Iniciar con Windows.
+<p align="center">
+  <img src="docs/celular-monstruos.png" width="840" alt="Zarpa en el celular con la skin Monstruos: control, pantalla en vivo y atajos">
+</p>
 
-## Uso
+## Qué hace
 
-- **Mover:** sostén el celular como un control remoto y gíralo. Toca el texto bajo el dibujo para pausar y acomodar la mano.
-- **Arrastrar:** mantén presionado Clic izquierdo y mueve el celular.
-- **Rueda:** desliza el dedo en la franja entre los dos clics.
-- **Pantalla:** botón del monitor, arriba. La lupa acerca la imagen y el otro botón la amplía. La imagen se toca: un toque es clic, mantener es clic derecho, mantener y mover arrastra, deslizar desplaza y dos dedos acercan.
-- **Teclado:** botón del teclado, arriba. Lo que escribes sale en la laptop. Toca Ctrl, Alt, Shift o Win y luego una letra para combinarlas. Si tocas un campo de texto en la pantalla en vivo, se abre solo.
-- **Atajos:** botón del rayo. Volumen, música, copiar y pegar, ventanas y presentaciones.
-- **Táctil:** usa el dibujo como el panel táctil de una laptop. Dos dedos desplazan y dos toques juntos hacen clic derecho.
-- **Skins:** elige Retro o Monstruos al abrir la app o en Ajustes. La página de la laptop usa la misma.
-- **Vibración (Android):** cada cosa se siente distinta: los dos clics, el arrastre, la rueda, chocar con el borde, pasar sobre un enlace y abrir, cerrar, cambiar, maximizar o minimizar ventanas. Se regula en Ajustes.
-- **Desconectar:** en Ajustes, al final. Desvincula el celular y cambia la clave: los enlaces y códigos QR anteriores dejan de servir, también en otros celulares.
-- **Ajustes:** velocidad del cursor, vibración, nitidez y skin.
+- **Apunta como con un control remoto.** Giras el celular y el cursor se mueve, fluido y sin cables.
+- **Muestra tu laptop en vivo.** Tócala en el celular: un toque es clic, mantener es clic derecho, deslizar desplaza y dos dedos acercan.
+- **Escribe desde el celular.** Teclado completo, con Ctrl, Alt, Shift y Win.
+- **Atajos a un toque.** Música, volumen, copiar y pegar, ventanas y presentaciones.
+- **Se siente.** En Android, cada clic, ventana y aviso vibra distinto.
+- **Dos skins dibujadas a mano.** Retro y Monstruos, con personajes que caminan, saltan y te miran.
 
-## Si algo falla
+<p align="center">
+  <img src="docs/pantalla.png" width="760" alt="La pantalla de la laptop en vivo dentro del celular, en horizontal">
+</p>
 
-- **El enlace no abre:** revisa que ambos estén en el mismo WiFi y que ejecutaste `permitir-red.bat`. Las redes de invitados suelen impedir que los equipos se vean entre sí.
-- **Cambiaste de WiFi:** la app se pasa sola a la nueva red. Recarga la página de la laptop y escanea el nuevo código.
-- **El cursor no se mueve en ciertas ventanas:** son programas abiertos como administrador. En la página del QR toca Controlar todo y acepta el aviso de Windows. Dura hasta que apagues la app. Los avisos de permiso de Windows y la pantalla de bloqueo solo se manejan desde la laptop.
-- **No vibra:** revisa que la vibración táctil esté activada en Android y que no tengas el ahorro de batería encendido.
-- **La IP detectada no es la del WiFi (por ejemplo, con una VPN):** `iniciar.bat --ip 192.168.1.50`, con la IP correcta.
+## Instalación
+
+1. Descarga [Zarpa-Instalador.exe](https://github.com/MiguelAngelQH/zarpa/releases/latest/download/Zarpa-Instalador.exe) y ábrelo.
+2. El instalador no tiene firma digital, así que Windows puede mostrar un aviso azul. Toca **Más información** y luego **Ejecutar de todas formas**.
+3. Abre Zarpa desde el escritorio y escanea el código QR con el celular, conectado al mismo WiFi.
+4. El navegador del celular avisará que la conexión no es privada. Es normal: el certificado lo creó tu propia laptop. Toca **Avanzado** y luego **Continuar**.
+
+Funciona en Windows 10 y 11 de 64 bits. En el celular solo hace falta un navegador; la vibración es solo para Android.
+
+<p align="center">
+  <img src="docs/escritorio.png" width="760" alt="La app de escritorio con el código QR para conectar el celular">
+</p>
+
+## Cómo se usa
+
+| Quiero | Hago |
+| --- | --- |
+| Mover el cursor | Girar el celular. Tocar el texto bajo el dibujo lo pausa |
+| Arrastrar | Mantener Clic izquierdo y mover |
+| Desplazar | Deslizar en la franja entre los dos clics |
+| Usarlo como panel táctil | Elegir Táctil. Dos dedos desplazan y dos toques juntos hacen clic derecho |
+| Ver la laptop | Botón del monitor. La lupa acerca y el otro botón amplía |
+| Escribir | Botón del teclado |
+| Cambiar skin, velocidad o vibración | Ajustes |
+| Dejar de usar un celular | Ajustes, Desconectar |
+
+Cerrar la ventana en la laptop no corta el control: Zarpa queda junto al reloj. Para apagarla, clic derecho en su ícono y **Apagar y salir**.
+
+<p align="center">
+  <img src="docs/celular-retro.png" width="840" alt="Zarpa en el celular con la skin Retro">
+</p>
 
 ## Seguridad
 
-El código QR contiene la clave de acceso: quien lo tenga y esté en tu red puede controlar la laptop. Con Controlar todo activo, ese control incluye los programas de administrador. Para cambiar la clave, usa Desconectar en el celular, o borra `datos/clave.txt` y vuelve a iniciar.
+- Todo ocurre dentro de tu red local. No hay cuentas, servidores externos ni estadísticas.
+- La conexión va cifrada y el firewall solo acepta equipos de tu misma red.
+- El código QR contiene la clave de acceso. Quien lo tenga y esté en tu red puede controlar la laptop, así que no lo compartas.
+- **Desconectar** cambia la clave: los códigos y enlaces anteriores dejan de servir.
+
+## Si algo falla
+
+- **El enlace no abre.** Revisa que ambos estén en el mismo WiFi. Las redes de invitados suelen impedir que los equipos se vean entre sí.
+- **Cambiaste de WiFi.** Escanea el código nuevo; la app se pasa sola a la red actual.
+- **El cursor no se mueve en ciertas ventanas.** Son programas abiertos como administrador. Toca **Controlar todo** en la laptop. Los avisos de permiso de Windows y la pantalla de bloqueo solo se manejan desde la laptop.
+- **No vibra.** Activa la vibración táctil en Android y apaga el ahorro de batería.
+
+## Desde el código
+
+Con Python 3.12 o superior, ejecuta `permitir-red.bat` una vez y después `iniciar.bat`. Esa versión abre el panel en el navegador.
+
+Para armar la app y el instalador:
+
+```powershell
+pip install -r requirements.txt -r escritorio/requirements.txt pyinstaller
+pyinstaller escritorio/zarpa.spec
+ISCC escritorio\zarpa.iss
+```
+
+## Apoya el proyecto
+
+Si Zarpa te sacó una sonrisa o te ahorró levantarte del sillón, déjale una estrella al repositorio. Ayuda a que más gente la encuentre.
+
+## Créditos
+
+by **ZAYNOK**
