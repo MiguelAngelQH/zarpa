@@ -461,3 +461,33 @@ class Servidor:
         self.skin = "retro"
         if (DATOS / "skin.txt").exists():
             self.poner_skin((DATOS / "skin.txt").read_text("ascii").strip())
+
+    @staticmethod
+    async def _mandar(ws, datos):
+        try:
+            await ws.send_json(datos)
+        except (ConnectionError, RuntimeError):
+            pass  # se está desconectando
+
+    async def _avisar(self, ws, suceso):
+        await self._mandar(ws, {"t": "v", "e": suceso})
+
+    async def _abrir(self, request):
+        """Acepta el WebSocket solo si viene de nuestra página y trae la clave."""
+        origen = request.headers.get("Origin", "")
+        if origen.split("://")[-1] != request.host:
+            raise web.HTTPForbidden()
+        ws = web.WebSocketResponse(heartbeat=12, max_msg_size=4096, compress=False)
+        await ws.prepare(request)
+        try:
+            msg = await ws.receive(timeout=6)
+            datos = json.loads(msg.data) if msg.type == WSMsgType.TEXT else {}
+            clave = str(datos.get("k", ""))
+        except (asyncio.TimeoutError, ValueError, AttributeError):
+            clave = ""
+        if not hmac.compare_digest(clave.encode(), self.clave.encode()):
+            await ws.close(code=4001, message=b"clave")
+            return None
+        # Las conexiones ya cerradas se van soltando aquí.
+        self.abiertos = {w for w in self.abiertos if not w.closed} | {ws}
+        return ws
