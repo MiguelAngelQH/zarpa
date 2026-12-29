@@ -689,3 +689,27 @@ $('nitida').addEventListener('change', (e) => {
   guardar();
   if (video?.readyState === WebSocket.OPEN) video.send(ajustes.calidad);
 });
+
+// Selector de skin: aparece al abrir la app y también en Ajustes.
+const SKINS = [['retro', 'Retro'], ['monstruos', 'Monstruos']];
+const marcarSkin = () => marcar(todos('[data-skin]'), (b) => b.dataset.skin === document.documentElement.dataset.tema);
+const muestras = SKINS.map(([id]) => muestra(id));
+for (const grupo of todos('[data-skins]')) {
+  SKINS.forEach(([id, nombre], i) => {
+    const b = document.createElement('button'), img = new Image();
+    b.dataset.skin = id;
+    img.src = muestras[i];
+    img.alt = '';
+    b.append(img, nombre);
+    b.addEventListener('click', () => {
+      ajustes.tema = id;
+      guardar();
+      ponerSkin(id);
+      marcarSkin();
+      vibrar('toque');
+      enviar({ t: 's', s: id });
+    });
+    grupo.append(b);
+  });
+}
+marcarSkin();
