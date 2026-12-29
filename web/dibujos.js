@@ -290,3 +290,72 @@ function ficha(s, w, h) {
     lado: ancho ? (azar(s + 8) - 0.5) * 0.7 : 0, marca: de(9, ['corazon', 'rayas', 'puntos', 'mas', 'espiral']), brazos: azar(s + 10) > 0.6 && !ancho, parpado: azar(s + 12) > 0.8,
   };
 }
+
+// ---------------------------------------------------------------- lienzo
+
+let turno = 0;
+class Lienzo {
+  constructor(lienzo, medida) {
+    this.lienzo = lienzo;
+    this.medida = medida;
+    this.ctx = lienzo.getContext('2d', { willReadFrequently: true });
+    this.n = 0;
+    this.vivo = true;
+    this.rehacer = () => { this.medir(); this.redibujar(); };
+    lectores.add(this.rehacer);
+    let previo = performance.now() + (turno++ % 2) * (CUADRO / 2);
+    const ciclo = () => {
+      if (!this.vivo) return;
+      const t = performance.now();
+      const dt = Math.min((t - previo) / 1000, 0.2);
+      if (dt * 1000 >= CUADRO - 4 && this.W && !quieto.matches && !this.ocupado) {
+        previo = t;
+        this.n++;
+        this.avanzar(dt);
+        this.redibujar();
+      }
+      requestAnimationFrame(ciclo);
+    };
+    requestAnimationFrame(ciclo);
+  }
+  ajustar(medida) {
+    const m = this.medida;
+    if (m.W === medida.W && m.H === medida.H && m.dpr === medida.dpr && m.alto === medida.alto) return;
+    this.medida = medida;
+    this.rehacer();
+  }
+  quitar() {
+    this.vivo = false;
+    lectores.delete(this.rehacer);
+  }
+  medir() {
+    const { W, H, alto, dpr } = this.medida;
+    this.dpr = PUNTO ? 1 / (this.punto || PUNTO) : dpr;
+    Object.assign(this, { W, H, alto });
+    this.lienzo.width = Math.round(W * this.dpr);
+    this.lienzo.height = Math.round(H * this.dpr);
+  }
+  // El trazo cambia cada dos cuadros, como en la animación "a doses".
+  get hervor() { return PUNTO ? 0 : (this.n >> 1) % 4; }
+  redibujar() {
+    if (this.W < 24 || this.H < 24) return;
+    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.ctx.clearRect(0, 0, this.W, this.H);
+    this.pintar(this.ctx);
+    if (PUNTO) {
+      const d = this.ctx.getImageData(0, 0, this.lienzo.width, this.lienzo.height);
+      aPaleta(d.data);
+      this.ctx.putImageData(d, 0, 0);
+    }
+    this.alPintar?.();
+  }
+  personaje(dibujo, x, y, escala, dir, pose, grosor = 1, sx = 1, sy = 1, giro = 0) {
+    const c = this.ctx;
+    c.save();
+    c.translate(x, y);
+    c.scale(escala * dir * sx, escala * sy);
+    if (giro) { c.translate(0, -75); c.rotate(giro); c.translate(0, 75); }
+    dibujo(new Lapiz(c, this.hervor, grosor, PUNTO ? escala / 2 : escala), pose);
+    c.restore();
+  }
+}
