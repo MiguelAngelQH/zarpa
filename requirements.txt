@@ -1,0 +1,5 @@
+aiohttp>=3.10,<4
+mss>=10.2,<11
+pillow>=10
+cryptography>=42
+segno>=1.6
