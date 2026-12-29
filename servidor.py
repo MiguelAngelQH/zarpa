@@ -286,3 +286,17 @@ class Teclado:
             + [self._vk(vk), self._vk(vk, True)]
             + [self._vk(m, True) for m in reversed(mods)]
         )
+
+    def escribir(self, texto, borrar=0):
+        """Escribe cualquier letra, tilde o emoji sin depender del idioma del teclado."""
+        teclas = [self._vk(0x08), self._vk(0x08, True)] * borrar
+        for letra in texto:
+            if letra == "\n":
+                teclas += [self._vk(0x0D), self._vk(0x0D, True)]
+            elif letra == "\t":
+                teclas += [self._vk(0x09), self._vk(0x09, True)]
+            elif letra >= " ":
+                crudo = letra.encode("utf-16-le")
+                for (unidad,) in struct.iter_unpack("<H", crudo):
+                    teclas += [(0, unidad, self.UNICODE), (0, unidad, self.UNICODE | self.SOLTAR)]
+        self._enviar(teclas)
