@@ -570,6 +570,21 @@ export class Escena extends Lienzo {
   }
 }
 
+// Miniatura de una skin para el selector, sin cambiar la que está puesta.
+export function muestra(nombre, W = 150, H = 84) {
+  const antes = actual, lienzo = document.createElement('canvas');
+  usarColores(nombre);
+  const dpr = PUNTO ? 1 / 2 : 2;
+  lienzo.width = W * dpr;
+  lienzo.height = H * dpr;
+  const e = Object.assign(Object.create(Escena.prototype), ESCENA_INICIAL(), {
+    lienzo, ctx: lienzo.getContext('2d', { willReadFrequently: true }), W, H, dpr, n: 0, t: 1, fondos: [], horizonte: 0.8, sol: 0.5, mx: 0.5, anda: 0.5, fase: 1,
+  });
+  e.redibujar();
+  usarColores(antes);
+  return lienzo.toDataURL();
+}
+
 // ---------------------------------------------------------------- desfile
 
 export class Desfile extends Lienzo {
